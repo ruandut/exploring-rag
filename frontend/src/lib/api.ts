@@ -5,10 +5,20 @@ export class ApiError extends Error {
   body: unknown;
 
   constructor(status: number, body: unknown) {
-    super(`API ${status}`);
+    super(describe(body) ?? `API ${status}`);
     this.status = status;
     this.body = body;
   }
+}
+
+/** The first human-readable message in a DRF error body ({detail} or {field: ["…"]}). */
+function describe(body: unknown): string | null {
+  if (!body || typeof body !== "object") return null;
+  for (const value of Object.values(body as Record<string, unknown>)) {
+    const text = Array.isArray(value) ? value[0] : value;
+    if (typeof text === "string") return text;
+  }
+  return null;
 }
 
 /** fetch() for /api/* with the JWT attached and one transparent refresh on 401. */

@@ -18,7 +18,8 @@ and keep the **System Design page** and **ARCHITECTURE.md** accurate — they ar
 | API | Django 6 + DRF + SimpleJWT | |
 | Python tooling | **uv** (`uv add`, `uv run`) | pip, poetry, venv by hand |
 | Realtime | Django Channels, single socket `/ws/events/` | SSE, polling, extra socket endpoints |
-| Background work, agents, cron | **Hatchet** (tasks in `backend/apps/jobs/tasks/`) | Celery, RQ, django.tasks, threads |
+| Background work, agents, cron | **Hatchet** (client + worker from `foundation.jobs`; tasks in each app's `tasks.py`) | Celery, RQ, django.tasks, threads |
+| Sign-in protection, 2FA, security headers | **django-foundation** (`foundation.security`, `foundation.mfa`), shared with the owner's other projects | hand-rolled captcha / rate limits / TOTP in this repo |
 | Database + vectors | Postgres + pgvector | separate vector DBs |
 | Redis | **Only** the Channels layer | queues, caching, sessions |
 | LLM | `providers` adapters only (`apps/providers/llm/`): OpenAI-compatible, Anthropic (`anthropic` SDK), Google (`google-genai` SDK) — one neutral interface | importing a provider SDK anywhere else (enforced by `test_architecture.py`) |
@@ -63,9 +64,9 @@ Backend: always `uv` (`uv add <pkg>`, `uv run python manage.py …`, `uv run pyt
 | App | Layer | Owns | May import |
 |---|---|---|---|
 | `core` | platform | health, pgvector extension, shared base code | — |
-| `accounts` | platform | users, JWT endpoints | core |
+| `accounts` | platform | users, JWT endpoints; mounts foundation's captcha + 2FA routes (0015) | core |
 | `realtime` | platform | websocket gateway, `send_to_user`, ws handler registry | core |
-| `jobs` | platform | Hatchet client, worker, task discovery, demo tasks | core, realtime |
+| `jobs` | platform | Hatchet event keys, run-stream relay, demo tasks (client/worker: `foundation.jobs`) | core, realtime |
 | `providers` | domain | LLM provider config + connections (with a kind), the adapter layer `llm/`, model catalogue (0004, 0008, 0010) | platform |
 | `library` | domain | folders, documents, uploads; emits document events (0003, 0010) | platform |
 | `rag` | domain | embeddings (`EmbeddingIndex`), parse/chunk/embed per embedding, `Chunk` + vectors, retrieval, rerank, generation (0003–0005, 0010) | providers, library |
@@ -94,10 +95,15 @@ Rules:
 ## Conventions
 
 - **Hatchet tasks**: live in the owning app's `tasks.py` with `TASKS = [...]`; the worker
-  auto-discovers them (`apps/jobs/registry.py`).
+  auto-discovers them (`foundation.jobs.registry`); get the client with
+  `from foundation.jobs.hatchet import get_hatchet`.
   Inputs are Pydantic models with IDs only (JSON-serialisable). Enqueue from views inside
   `transaction.on_commit(...)` once a task depends on rows written in the same request.
   Declare retries / concurrency / rate limits on the task, not in callers.
+  hatchet-sdk 2 (via django-foundation 0.3.0): start a run without waiting with
+  `task.run(input, wait_for_result=False)` / `await task.aio_run(…, wait_for_result=False)`;
+  limits are `ConcurrencyStrategy(expression=…, max_runs=…, strategy="GROUP_ROUND_ROBIN")`,
+  timeouts are `timedelta`s, a user error raises `NonRetryableError`.
 - **Hatchet event keys** (lower app → higher app): `document.uploaded`, `document.moved`,
   `document.reindex_requested` (library → rag `route-document`, which queues `index-document`
   once per embedding that covers the document). Listed in `apps/jobs/events.py`.

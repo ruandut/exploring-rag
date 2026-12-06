@@ -2,15 +2,15 @@
 
 import json
 import time
+from datetime import timedelta
 from typing import Literal
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import close_old_connections
-from hatchet_sdk import ConcurrencyExpression, ConcurrencyLimitStrategy, Context
-from hatchet_sdk.exceptions import NonRetryableException
+from foundation.jobs.hatchet import get_hatchet
+from hatchet_sdk import ConcurrencyStrategy, Context, NonRetryableError
 from pydantic import BaseModel
 
-from apps.jobs.hatchet import get_hatchet
 from apps.providers import selectors as provider_selectors
 from apps.providers.llm import ProviderError
 from apps.rag import selectors as rag_selectors
@@ -38,13 +38,13 @@ class AgentRunInput(BaseModel):
 @hatchet.task(
     name="agent-run",
     input_validator=AgentRunInput,
-    execution_timeout="10m",
+    execution_timeout=timedelta(minutes=10),
     # A half-streamed answer can't be resumed, so no retries: the user just asks again.
     retries=0,
-    concurrency=ConcurrencyExpression(
+    concurrency=ConcurrencyStrategy(
         expression="string(input.user_id)",
         max_runs=2,
-        limit_strategy=ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN,
+        strategy="GROUP_ROUND_ROBIN",
     ),
 )
 def agent_run(input: AgentRunInput, ctx: Context) -> dict:
@@ -83,7 +83,7 @@ def agent_run(input: AgentRunInput, ctx: Context) -> dict:
     except (ProviderError, ValueError, ObjectDoesNotExist) as exc:
         detail = str(exc)
         emit({"type": "agent.error", "detail": detail})
-        raise NonRetryableException(detail) from exc
+        raise NonRetryableError(detail) from exc
     finally:
         close_old_connections()
 

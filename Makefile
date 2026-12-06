@@ -19,6 +19,11 @@ setup: up      ## First-time setup: deps, env, migrations, Hatchet token
 		KEY=$$(cd backend && uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"); \
 		sed -i.bak "s|^FIELD_ENCRYPTION_KEY=.*|FIELD_ENCRYPTION_KEY=$$KEY|" backend/.env && rm backend/.env.bak; \
 		echo "FIELD_ENCRYPTION_KEY generated in backend/.env"; }
+	@grep -q '^MFA_ENCRYPTION_KEY=.' backend/.env || { \
+		KEY=$$(cd backend && uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"); \
+		grep -q '^MFA_ENCRYPTION_KEY=' backend/.env || echo 'MFA_ENCRYPTION_KEY=' >> backend/.env; \
+		sed -i.bak "s|^MFA_ENCRYPTION_KEY=.*|MFA_ENCRYPTION_KEY=$$KEY|" backend/.env && rm backend/.env.bak; \
+		echo "MFA_ENCRYPTION_KEY generated in backend/.env"; }
 	$(MAKE) migrate hatchet-token
 
 hatchet-token: ## Create a Hatchet API token and write it into backend/.env
@@ -36,7 +41,7 @@ api:           ## Django + Channels (Daphne) on :8000
 	cd backend && uv run python manage.py runserver 8000
 
 worker:        ## Hatchet worker (restart it after changing task code)
-	cd backend && uv run python manage.py hatchet_worker
+	cd backend && uv run python manage.py hatchet_worker --slots 20
 
 web:           ## Vite+ dev server on :5173
 	cd frontend && $(VP) dev

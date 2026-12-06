@@ -46,6 +46,17 @@ export class AppWorld extends World {
   /** fakeLlm.embedded / wsEvents lengths before an action, to check only what came after. */
   embeddedMark?: number;
   wsMark?: number;
+  /** Two-factor sign-in (spec 0015): the authenticator app's secret, codes given out so far. */
+  totpSecret?: string;
+  usedCodes = new Set<string>();
+  recoveryCodes: string[] = [];
+  oldRecoveryCodes: string[] = [];
+  /** A captcha solution a scenario sends twice, and the second step it's in the middle of. */
+  captchaPayload?: string;
+  mfaToken?: string;
+  lastHeaders?: Headers;
+  statuses: number[] = [];
+  theirKeyId?: number;
 
   constructor(options: IWorldOptions) {
     super(options);

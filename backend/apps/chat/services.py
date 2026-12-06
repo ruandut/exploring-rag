@@ -153,7 +153,7 @@ def mark_run_started(conversation_id: int, run_id: str) -> bool:
 
 
 def cancel_run(run_id: str) -> None:
-    from apps.jobs.hatchet import get_hatchet
+    from foundation.jobs.hatchet import get_hatchet
 
     get_hatchet().runs.cancel(run_id)
 

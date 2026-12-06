@@ -4,6 +4,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import environ
+from foundation import settings as foundation
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -29,6 +30,18 @@ INSTALLED_APPS = [
     "corsheaders",
     "rest_framework",
     "channels",
+    # Shared plumbing from django-foundation (spec 0015), the same package rent-tracker and Eden
+    # Tracker use, so a security fix made there reaches every project:
+    #   foundation.jobs      the Hatchet client, task discovery, `manage.py hatchet_worker`
+    #   foundation.security  ALTCHA captcha on sign-in, rate limits, security headers
+    #   foundation.mfa       two-factor sign-in on allauth.mfa (needs the three allauth apps)
+    "django_altcha",
+    "foundation.jobs",
+    "foundation.security",
+    "allauth",
+    "allauth.account",
+    "allauth.mfa",
+    "foundation.mfa",
     # Platform apps: shared plumbing, no product features.
     "apps.core",
     "apps.accounts",
@@ -48,11 +61,15 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # Content-Security-Policy and Permissions-Policy on every Django response (foundation).
+    *foundation.SECURITY_MIDDLEWARE,
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # allauth refuses to start without it; it only matters to the Django admin's login.
+    *foundation.MFA_MIDDLEWARE,
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -103,6 +120,9 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    # Rate limits (foundation): per IP on public routes, per account once signed in, and the
+    # strict "auth" scope on sign-in. Rates come from THROTTLE_* in .env.
+    **foundation.rest_framework(env, debug=DEBUG),
 }
 
 SIMPLE_JWT = {
@@ -132,6 +152,20 @@ CHANNEL_LAYERS = {
         },
     }
 }
+
+# --- Sign-in protection (spec 0015) -------------------------------------------
+# The cache (a Postgres table, so Redis stays only the Channels layer: it holds rate-limit
+# counters and spent captcha challenges), the ALTCHA captcha and the security headers. The
+# captcha's HMAC key is derived from SECRET_KEY unless ALTCHA_HMAC_KEY is set.
+# Everything the SPA loads is same-origin (Vite proxies /api and /ws), so the default policy fits.
+globals().update(foundation.security(env, secret_key=SECRET_KEY))
+# Two-factor sign-in: an authenticator app, security keys / passkeys and recovery codes.
+# MFA_ENCRYPTION_KEY (a Fernet key) encrypts their secrets at rest. "RAG Lab" is the name
+# people see in their authenticator app.
+globals().update(foundation.mfa(env, issuer="RAG Lab"))
+
+# The worker's name in Hatchet's dashboard (`manage.py hatchet_worker`, from foundation.jobs).
+HATCHET_WORKER_NAME = "rag-worker"
 
 # --- Secrets at rest ---------------------------------------------------------
 # Fernet key used by apps.providers.crypto to encrypt LLM API keys in the database.

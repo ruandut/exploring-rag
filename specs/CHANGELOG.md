@@ -121,3 +121,23 @@
   and listed under **Runs of deleted suites** on the Benchmarks page; a run page whose suite
   is gone says so. A run still going finishes normally. The fake LLM's `stuck` answers now
   speed up as soon as `stuck` is switched off.
+
+## 2026-12-06
+- **0015 django-foundation: captcha, rate limits and two-factor sign-in — Done** (your
+  request). RAG Lab now runs on django-foundation (0.3.0), like rent-tracker and Eden Tracker.
+  Signing in needs a proof-of-work captcha (solved in the background while you type; each works
+  once) and is limited per IP; the Django admin's login gets the same captcha. **Settings →
+  Security** adds an authenticator app (QR code or typed key), security keys / passkeys and
+  recovery codes (shown once); with any of them, signing in asks for a code or key after the
+  password, in the app and in the admin. Django's responses carry a Content Security Policy and
+  the other security headers. `foundation.jobs` replaces the copy of the Hatchet client and
+  worker in `apps.jobs`. New `.env` value: `MFA_ENCRYPTION_KEY` (`make setup` makes one).
+- **0016 Login walkthrough — Done.** The sign-in page shows eight real screens beside the form
+  (chat, chat setup, library, embeddings, agents, benchmarks, a run, System Design), light or
+  dark with the theme, with captions and a link to the source. Retake them with
+  `cd acceptance && vp run screenshots`.
+- **django-foundation 0.3.0.** Moves the backend to hatchet-sdk 2 (the package requires it).
+  Every Hatchet call that changed in SDK 2 was migrated (starting runs, concurrency limits,
+  timeouts, events, the stream relay, crons); nothing visible changes, and all 121 scenarios
+  pass on it.
+

@@ -7,7 +7,8 @@ import { LoginPage } from "../pages/login-page.ts";
 import type { AppWorld } from "../support/world.ts";
 
 Given("I am signed in", async function (this: AppWorld) {
-  await new LoginPage(this.page).signIn(this.user);
+  // Tokens, not the form: signing in itself is covered by specs 0001 and 0015.
+  await new LoginPage(this.page).useTokens(this.user);
 });
 
 When("I press {string}", async function (this: AppWorld, name: string) {

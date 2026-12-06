@@ -88,7 +88,7 @@ async def agent_cancel(conn, message: dict) -> None:
     if not conn.owns_background(run_id):
         await conn.send_json({"type": "error", "detail": "Unknown run"})
         return
-    from apps.jobs.hatchet import get_hatchet
+    from foundation.jobs.hatchet import get_hatchet
 
     await get_hatchet().runs.aio_cancel(run_id)
     conn.cancel_background(run_id)

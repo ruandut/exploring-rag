@@ -1,7 +1,7 @@
 # Architecture — what is used for what
 
 > Kept in sync with the in-app **System Design** page (`frontend/src/features/system-design/content.ts`).
-> Last updated: 2026-10-24 (specs 0001–0006 done; executable specs; Django app layering).
+> Last updated: 2026-12-06 (specs 0001–0016; sign-in protection and two-factor sign-in from django-foundation, spec 0015).
 > Status: ✅ live · 🧪 demo (wired with fake data) · 📝 planned (spec drafted)
 
 ## The picture
@@ -40,6 +40,8 @@
 | **next-themes** | Light/dark/system theme toggle | `main.tsx`, user menu |
 | **sonner** | Toast notifications | `components/ui/sonner.tsx` |
 | Native **WebSocket** | Single live connection per tab; auto-reconnect; JWT as first message | `src/lib/socket.ts` |
+| **altcha** (web component) | Proof-of-work captcha on the sign-in form (spec 0015) | `src/components/altcha.tsx` |
+| **WebAuthn** (`navigator.credentials`) | Security keys and passkeys for two-factor sign-in | `src/lib/webauthn.ts`, `src/features/settings/security.tsx` |
 
 ### Backend (`backend/`)
 | Tech | Used for | Where |
@@ -48,9 +50,10 @@
 | **Django 6** | Project, ORM, admin, migrations | `config/`, `apps/*` |
 | **DRF** | REST endpoints, validation (serializers), permissions | `apps/*/views.py` |
 | **SimpleJWT** | Login (access 15 min + rotating refresh 7 days) | `apps/accounts/` |
+| **django-foundation** 0.3.0 | Shared with the owner's other projects (release tarball from GitHub). `foundation.security`: ALTCHA captcha on sign-in and the admin login, DRF rate limits, CSP / Permissions-Policy headers, a Postgres cache table. `foundation.mfa`: two-factor sign-in on **django-allauth**'s `allauth.mfa` (TOTP app, WebAuthn keys, recovery codes; secrets Fernet-encrypted with `MFA_ENCRYPTION_KEY`). `foundation.jobs`: the Hatchet client, task discovery, `manage.py hatchet_worker` | `config/settings.py`, `apps/accounts/urls.py`, `config/urls.py` |
 | **Channels + Daphne** | ASGI server; websocket consumer at `/ws/events/` | `config/asgi.py`, `apps/realtime/` |
 | **channels-redis** | Channel layer so other processes (workers) can reach a user's sockets | `CHANNEL_LAYERS` in settings |
-| **Hatchet SDK** | Define tasks, start runs, stream, cancel, cron; the worker process | `apps/jobs/` |
+| **Hatchet SDK** 2 | Define tasks, start runs (`run(..., wait_for_result=False)`), stream, cancel, cron; the worker process | `foundation.jobs` (client + worker), tasks in each app's `tasks.py` |
 | **pgvector** (Python) | `VectorField` + extension migration | `apps/core/migrations/0001_pgvector.py`, `apps/rag/models.py` |
 | **pypdf**, **python-docx** | Extracting text from PDF and Word files | `apps/rag/parsing.py` |
 | **django.contrib.postgres** | Generated `tsvector` + GIN index for keyword search | `apps/rag/models.py` |
@@ -81,9 +84,9 @@ An app may import only from lower layers, and only the ones listed for it in
 | App | Layer | Owns | Status |
 |---|---|---|---|
 | `core` | platform | health, pgvector extension, shared base code | ✅ |
-| `accounts` | platform | users, JWT login/refresh, `/me` | ✅ |
+| `accounts` | platform | users, JWT login/refresh, `/me`; mounts foundation's captcha (`captcha/`) and 2FA (`mfa/`) routes | ✅ 0001, 0015 |
 | `realtime` | platform | websocket gateway, `send_to_user()`, ws message-handler registry | ✅ |
-| `jobs` | platform | Hatchet client, worker, task auto-discovery, demo tasks + demo ws handlers | ✅ |
+| `jobs` | platform | Hatchet event keys, the run-stream relay, demo tasks + demo ws handlers (client, worker, discovery: `foundation.jobs`) | ✅ |
 | `providers` | domain | default provider + **connections**, each with a **kind** (OpenAI-compatible / Anthropic / Google); the **adapter layer** `llm/` (one neutral interface, one adapter per kind, the only place a provider SDK is imported); `adapter_for()`, `chat_target()`, model catalogue, Test connection | ✅ 0004–0005, 0008, 0010 |
 | `library` | domain | folders, documents, uploads, statuses; emits `document.uploaded` / `document.moved` / `document.reindex_requested` | ✅ 0003, 0010 |
 | `rag` | domain | **embeddings** (`EmbeddingIndex`: coverage, model, chunking), indexing per embedding (parse once, chunk + embed per index) + answering in one index (`retrieval.py`, `generation.py`) | ✅ 0003–0005, 0010 |
@@ -179,8 +182,11 @@ specs/NNNN-name.feature.md  ──▶  Cucumber.js  ──▶  acceptance/steps/
 
 - Only specs with Status Approved / In progress / Done run (`acceptance/cucumber.mjs`); strict
   mode fails on undefined steps.
-- Every scenario: fresh user (`manage.py create_test_user`, DEBUG only), fresh browser context
-  and sockets. Failures attach a screenshot to `acceptance/reports/acceptance.html`.
+- Every scenario: fresh user (`manage.py create_test_user`, DEBUG only, which also mints the
+  user's tokens so "I am signed in" skips the captcha), fresh browser context and sockets. Specs
+  about signing in (0001, 0015) reset the rate-limit counters first and use the real form;
+  `support/altcha.ts` solves captchas in Node, `support/totp.ts` makes authenticator codes, and
+  Chromium's virtual authenticator stands in for a security key. Failures attach a screenshot to `acceptance/reports/acceptance.html`.
 - No real LLM in specs — a local fake server; real-model quality is Benchmarks' job.
 - The System Design page reads `specs/*.md` at build time, and spec 0002 checks the page lists
   every spec and Django app on disk, so docs can't drift silently.
@@ -229,3 +235,6 @@ optional boundary (`metric · aggregate · comparator · value`) holds.
 | 2026-10-25 | Embeddings are named indexes (spec 0010); one model per index; chat picks agent + embedding + model | Lets you compare models and chunking on the same documents. Retrieval filters by `embedding_index_id`, so indexes never mix; `provider.embedding_changed` is gone because the model lives inside `rag`; `chat → rag` added. |
 | 2026-10-25 | Native provider adapters behind one neutral interface (spec 0008) | Claude and Gemini through their own SDKs so thinking, refusals and caching work properly; the agent loop, retrieval, judges and indexing stay single, provider-free code paths, and the UI's `agent.*` events don't change per provider. |
 | 2026-10-25 | Deleting a chat cancels its run via `Conversation.active_run_id` + `cancel_background` on the user group | Replies are saved only when the stream ends, so the run had to be recorded to be findable from REST; the relay lives in the socket's process, so the platform group message (not a new event type) reaches it. |
+| 2026-12-06 | Sign-in protection and 2FA from django-foundation, not written here (spec 0015) | The same package guards rent-tracker and Eden Tracker, so a fix there reaches every project. Its cache is a Postgres table, so Redis stays only the Channels layer. `foundation.jobs` replaced the identical client/registry/worker copy in `apps.jobs`; `apps.jobs` keeps RAG Lab's own events and demo tasks. `foundation.backups` is left out until RAG Lab is deployed. |
+| 2026-12-06 | Specs mint tokens instead of signing in, except specs about signing in | A real sign-in costs a 3 s captcha and counts against the 10/min per-IP limit; ~150 scenarios would be slow and throttled. |
+| 2026-12-06 | django-foundation 0.3.0 → hatchet-sdk 2 | The package moved to SDK 2, so RAG Lab did too (one SDK per process). The agent stream stays on `ctx.put_stream` + `runs.aio_subscribe_to_stream`, deprecated in SDK 2 but working; SDK 2's durable topic streams would also replay chunks sent before the browser subscribed, worth a spec of its own. |

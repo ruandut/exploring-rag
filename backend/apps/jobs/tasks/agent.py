@@ -6,11 +6,11 @@ subscribes to the run's stream and relays each event to the browser.
 
 import asyncio
 import json
+from datetime import timedelta
 
+from foundation.jobs.hatchet import get_hatchet
 from hatchet_sdk import Context
 from pydantic import BaseModel
-
-from ..hatchet import get_hatchet
 
 hatchet = get_hatchet()
 
@@ -47,7 +47,9 @@ async def _stream_words(ctx: Context, kind: str, text: str, delay: float) -> Non
         await asyncio.sleep(delay)
 
 
-@hatchet.task(name="demo-agent", input_validator=AgentRunInput, execution_timeout="5m")
+@hatchet.task(
+    name="demo-agent", input_validator=AgentRunInput, execution_timeout=timedelta(minutes=5)
+)
 async def demo_agent(input: AgentRunInput, ctx: Context) -> dict:
     # Give the consumer a moment to subscribe: stream chunks published before anyone
     # is listening are not replayed.

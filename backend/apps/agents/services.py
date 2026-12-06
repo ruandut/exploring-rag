@@ -62,14 +62,15 @@ async def astart_run(
         from apps.jobs.tasks.agent import AgentRunInput as DemoInput
         from apps.jobs.tasks.agent import demo_agent
 
-        run = await demo_agent.aio_run_no_wait(
-            DemoInput(user_id=user.id, agent_id=DEMO_AGENT, message=messages[-1]["content"])
+        run = await demo_agent.aio_run(
+            DemoInput(user_id=user.id, agent_id=DEMO_AGENT, message=messages[-1]["content"]),
+            wait_for_result=False,
         )
         return run.workflow_run_id
 
     from .tasks import AgentRunInput, agent_run
 
-    run = await agent_run.aio_run_no_wait(
+    run = await agent_run.aio_run(
         AgentRunInput(
             user_id=user.id,
             agent_id=int(agent_key),
@@ -77,6 +78,8 @@ async def astart_run(
             embedding_id=embedding_id,
             connection_id=connection_id,
             model=model,
-        )
+        ),
+        # Start it and return at once: the socket relays its stream (SDK 2's run_no_wait).
+        wait_for_result=False,
     )
     return run.workflow_run_id

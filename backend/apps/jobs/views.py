@@ -13,5 +13,7 @@ def start_demo_index(request):
 
     data = DemoIndexSerializer(data=request.data)
     data.is_valid(raise_exception=True)
-    run = demo_index.run_no_wait(DemoIndexInput(user_id=request.user.id, **data.validated_data))
+    run = demo_index.run(
+        DemoIndexInput(user_id=request.user.id, **data.validated_data), wait_for_result=False
+    )
     return Response({"run_id": run.workflow_run_id}, status=202)

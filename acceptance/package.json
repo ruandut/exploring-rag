@@ -5,7 +5,8 @@
   "description": "Executable specs: runs the Gherkin scenarios in specs/*.md against the running app",
   "scripts": {
     "test": "cucumber-js",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "screenshots": "cucumber-js screenshots/walkthrough.feature.md && uv run --no-project --with pillow python screenshots/to_webp.py"
   },
   "devEngines": {
     "packageManager": {

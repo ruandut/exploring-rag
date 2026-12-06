@@ -16,9 +16,9 @@ from django.db import transaction
 
 
 def push_event(key: str, payload: dict) -> None:
-    from .hatchet import get_hatchet
+    from foundation.jobs.hatchet import get_hatchet
 
-    get_hatchet().event.push(key, payload)
+    get_hatchet().events.push(key, payload)
 
 
 def push_event_on_commit(key: str, payload: dict) -> None:

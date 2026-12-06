@@ -24,9 +24,7 @@ When("I sign in with my username and password", async function (this: AppWorld) 
 When(
   "I sign in with my username and the password {string}",
   async function (this: AppWorld, password: string) {
-    await this.page.getByLabel("Username").fill(this.user.username);
-    await this.page.getByLabel("Password").fill(password);
-    await this.page.getByRole("button", { name: "Sign in" }).click();
+    await new LoginPage(this.page).submit(this.user.username, password);
   },
 );
 
@@ -36,7 +34,7 @@ When("I visit {string} without signing in", async function (this: AppWorld, path
 
 Then("I am on the sign-in page", async function (this: AppWorld) {
   await this.page.waitForURL("**/login");
-  await this.page.getByRole("button", { name: "Sign in" }).waitFor();
+  await new LoginPage(this.page).form.waitFor();
 });
 
 Then("I am on the {string} page", async function (this: AppWorld, title: string) {
@@ -214,8 +212,8 @@ Then(
   "Hatchet has the cron {string} for {string}",
   async function (this: AppWorld, cron: string, task: string) {
     const out = runDjango(
-      "from apps.jobs.hatchet import get_hatchet\n" +
-        "print('\\n'.join(f'{c.workflow_name}|{c.cron}' for c in get_hatchet().cron.list().rows or []))",
+      "from foundation.jobs.hatchet import get_hatchet\n" +
+        "print('\\n'.join(f'{c.workflow_name}|{c.expression}' for c in get_hatchet().crons.list()))",
     );
     assert.ok(out.split("\n").includes(`${task}|${cron}`), `Crons found:\n${out}`);
   },

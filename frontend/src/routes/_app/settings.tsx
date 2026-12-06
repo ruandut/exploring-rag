@@ -5,21 +5,34 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useProviderConfig } from "@/features/settings/api";
 import { Connections } from "@/features/settings/connections";
 import { ProviderForm } from "@/features/settings/provider-form";
+import { Security } from "@/features/settings/security";
+
+const TABS = ["provider", "connections", "security"] as const;
+type Tab = (typeof TABS)[number];
 
 export const Route = createFileRoute("/_app/settings")({
   staticData: { title: "Settings" },
+  // ?tab=security opens that tab directly, so a link can point at it.
+  validateSearch: (search: Record<string, unknown>): { tab?: Tab } =>
+    TABS.includes(search.tab as Tab) ? { tab: search.tab as Tab } : {},
   component: SettingsPage,
 });
 
 function SettingsPage() {
   const provider = useProviderConfig();
+  const { tab } = Route.useSearch();
+  const navigate = Route.useNavigate();
 
   return (
     <div className="mx-auto w-full max-w-3xl p-4">
-      <Tabs defaultValue="provider">
+      <Tabs
+        value={tab ?? "provider"}
+        onValueChange={(next) => void navigate({ search: { tab: next as Tab }, replace: true })}
+      >
         <TabsList>
           <TabsTrigger value="provider">LLM provider</TabsTrigger>
           <TabsTrigger value="connections">Connections</TabsTrigger>
+          <TabsTrigger value="security">Security</TabsTrigger>
         </TabsList>
 
         <TabsContent value="provider">
@@ -58,6 +71,10 @@ function SettingsPage() {
               <Connections />
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="security">
+          <Security />
         </TabsContent>
       </Tabs>
     </div>

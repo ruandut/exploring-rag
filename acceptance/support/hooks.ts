@@ -8,7 +8,7 @@ import {
 } from "@cucumber/cucumber";
 import { chromium, type Browser } from "playwright";
 
-import { createTestUser } from "./app.ts";
+import { createTestUser, resetRateLimits } from "./app.ts";
 import { HEADLESS } from "./env.ts";
 import { type FakeLlm, startFakeLlm } from "./fake-llm.ts";
 import type { AppWorld } from "./world.ts";
@@ -29,7 +29,10 @@ AfterAll(async function () {
   await fakeLlm?.close();
 });
 
-Before(async function (this: AppWorld) {
+Before(async function (this: AppWorld, { pickle }) {
+  // Specs that sign in through the real form or token endpoint share one IP (localhost), which
+  // the per-IP "auth" limit of 10/min counts across scenarios (spec 0015). Start them afresh.
+  if (/\/(0001|0015)-/.test(pickle.uri)) resetRateLimits();
   this.user = createTestUser();
   await this.api.login(this.user);
   this.fakeLlm = fakeLlm;

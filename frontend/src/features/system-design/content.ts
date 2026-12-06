@@ -4,7 +4,7 @@
 // MUST update this file in the same change. Bump LAST_UPDATED when you do.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const LAST_UPDATED = "2026-10-26 · spec 0014 Delete a suite";
+export const LAST_UPDATED = "2026-12-06 · specs 0015 Captcha & 2FA, 0016 Login walkthrough";
 
 /** live = works end-to-end today · demo = wired up with fake data · planned = spec drafted */
 export type Status = "live" | "demo" | "planned";
@@ -27,8 +27,8 @@ export const COMPONENTS: Component[] = [
   },
   {
     name: "API",
-    tech: "Django 6 · DRF · SimpleJWT",
-    role: "REST endpoints, auth (JWT access 15 min / refresh 7 days), starts Hatchet runs.",
+    tech: "Django 6 · DRF · SimpleJWT · django-foundation",
+    role: "REST endpoints, auth (JWT access 15 min / refresh 7 days) behind a proof-of-work captcha, rate limits and optional two-factor sign-in, security headers; starts Hatchet runs.",
     runs: "uv run manage.py runserver → Daphne (ASGI) on :8000",
     status: "live",
   },
@@ -55,9 +55,9 @@ export const COMPONENTS: Component[] = [
   },
   {
     name: "Worker",
-    tech: "Hatchet Python SDK inside Django (management command)",
+    tech: "Hatchet Python SDK 2 inside Django (management command)",
     role: "Executes tasks: indexing, agent runs, cron jobs. Can use the Django ORM.",
-    runs: "uv run manage.py hatchet_worker",
+    runs: "uv run manage.py hatchet_worker (from django-foundation's foundation.jobs)",
     status: "live",
   },
   {
@@ -104,7 +104,7 @@ export const DJANGO_APPS: DjangoApp[] = [
   {
     name: "accounts",
     layer: "platform",
-    owns: "Users, JWT login / refresh, /me",
+    owns: "Users, JWT login / refresh, /me; mounts django-foundation's captcha and two-factor routes",
     dependsOn: "core",
     status: "live",
   },
@@ -118,7 +118,7 @@ export const DJANGO_APPS: DjangoApp[] = [
   {
     name: "jobs",
     layer: "platform",
-    owns: "Hatchet client, worker, task discovery, Hatchet events, demo tasks",
+    owns: "Hatchet events, the run-stream relay, demo tasks (client, worker and task discovery come from foundation.jobs)",
     dependsOn: "core, realtime",
     status: "live",
   },
@@ -452,6 +452,10 @@ export const GOTCHAS = [
   "Changing an embedding's model or chunking invalidates its stored vectors (different models' vectors aren't comparable), so it triggers a re-index of that embedding — hence the confirmation dialog. Adding or removing folders only indexes the difference.",
   "A reply is only saved when its stream ends, so a REST request (deleting the chat) can't see that a run is in flight unless you store it — hence Conversation.active_run_id. And the relay lives in whichever Daphne process holds the socket, so the delete reaches it through the user.<id> group (cancel_background), not directly.",
   "Tokens live in localStorage for simplicity. Production apps usually prefer httpOnly cookies to limit XSS damage.",
+  "The sign-in captcha is proof of work, not a puzzle: the browser hashes salt + n for n = 0, 1, 2… until it matches the server's challenge. Each challenge works once, and the server refuses it until 3 s after issuing it, so every password guess costs a bot a fresh challenge and a few seconds — however fast its CPU.",
+  "Rate limits and spent captchas live in Django's cache, which is a Postgres table here, not Redis: Redis stays only the Channels layer, and every process (API, worker) sees the same counters.",
+  "With two-factor sign-in, POST /api/auth/token/ hands out no tokens: it answers {mfa_required, mfa_token} and the browser finishes at /api/auth/mfa/login/ with a code or a security key. The token lasts 5 minutes; 5 wrong codes lock that account's second step for 15.",
+  "The acceptance specs mint tokens with manage.py create_test_user for scenarios that only need to be signed in — otherwise every scenario would wait for a captcha and trip the 10-a-minute sign-in limit. Scenarios about signing in still use the real form.",
 ];
 
 export const GLOSSARY = [
@@ -487,6 +491,22 @@ export const GLOSSARY = [
     "Reciprocal Rank Fusion — merges ranked lists (e.g. vector + keyword) by summing 1/(k + rank).",
   ],
   ["Channel layer", "Channels' pub/sub abstraction; here backed by Redis."],
+  [
+    "Proof-of-work captcha (ALTCHA)",
+    "Instead of asking a person to read squiggles, make their browser do a little hashing. Cheap once, expensive at bot scale.",
+  ],
+  [
+    "TOTP",
+    "Time-based one-time password: the 6-digit code an authenticator app derives from a shared secret and the current 30-second step.",
+  ],
+  [
+    "WebAuthn / passkey",
+    "The browser's API for signing in with a security key or a key kept by your phone or laptop. The private key never leaves the device.",
+  ],
+  [
+    "Throttle",
+    "DRF's name for a rate limit: so many requests per minute per IP (signed out) or per account.",
+  ],
   ["Run", "One execution of a Hatchet task, with its own id, status, logs and stream."],
   [
     "Layered apps",

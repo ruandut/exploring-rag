@@ -14,10 +14,11 @@ dependencies = [
     "django>=6.1,<6.2",
     "django-cors-headers>=4.9.0",
     "django-environ>=0.14.0",
+    "django-foundation",
     "djangorestframework>=3.18.3",
     "djangorestframework-simplejwt>=5.5.1",
     "google-genai>=2.33.0",
-    "hatchet-sdk>=1.43.0",
+    "hatchet-sdk>=2.0.2,<3",
     "openai>=3.37.0",
     "pgvector>=0.5.1",
     "psycopg[binary]>=3.3.6",
@@ -35,6 +36,9 @@ dev = [
 
 [tool.uv]
 package = false
+
+[tool.uv.sources]
+django-foundation = { url = "https://github.com/ruandut/django-foundation/archive/refs/tags/v0.3.0.tar.gz" }
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"

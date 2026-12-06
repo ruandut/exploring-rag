@@ -188,8 +188,9 @@ def retry_failed(run: BenchmarkRun) -> int:
 def _launch(run: BenchmarkRun, result_ids: list[int]) -> None:
     from .tasks import RunInput, benchmark_run
 
-    ref = benchmark_run.run_no_wait(
-        RunInput(run_id=run.pk, user_id=run.owner_id, result_ids=result_ids)
+    ref = benchmark_run.run(
+        RunInput(run_id=run.pk, user_id=run.owner_id, result_ids=result_ids),
+        wait_for_result=False,
     )
     BenchmarkRun.objects.filter(pk=run.pk).update(hatchet_run_id=ref.workflow_run_id)
     _progress(run)
@@ -236,7 +237,7 @@ def cancel_run(run: BenchmarkRun) -> bool:
 def _cancel_in_hatchet(hatchet_run_id: str) -> None:
     if not hatchet_run_id:
         return
-    from apps.jobs.hatchet import get_hatchet
+    from foundation.jobs.hatchet import get_hatchet
 
     try:
         get_hatchet().runs.cancel(hatchet_run_id)

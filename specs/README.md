@@ -69,5 +69,7 @@ Run one spec, even a draft: `cd acceptance && vp run test -- ../specs/0005-agent
 | [0012](0012-stop-a-benchmark-run.feature.md) | Stop a benchmark run (and resume it) | Done |
 | [0013](0013-chat-setup-card.feature.md) | Chat setup card and a one-row message bar | Done |
 | [0014](0014-delete-a-suite.feature.md) | Delete a suite (runs are kept) | Done |
+| [0015](0015-foundation-captcha-and-2fa.feature.md) | django-foundation: captcha, rate limits and two-factor sign-in | Done |
+| [0016](0016-login-walkthrough.feature.md) | A walkthrough of the app beside the sign-in form | Done |
 
 The in-app System Design page reads this folder directly, so its spec list is always current.

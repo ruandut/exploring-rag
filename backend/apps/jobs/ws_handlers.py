@@ -25,10 +25,12 @@ async def relay_run_stream(
     Chunks are JSON events; anything that isn't JSON is sent as `fallback_type` text.
     `on_event` sees each event too (e.g. to save the final answer).
     """
-    from .hatchet import get_hatchet
+    from foundation.jobs.hatchet import get_hatchet
 
     try:
-        async for chunk in get_hatchet().runs.subscribe_to_stream(run_id):
+        # Deprecated in hatchet-sdk 2 in favour of durable topic streams (hatchet.streams), but
+        # still the way to read what a run sent with ctx.put_stream().
+        async for chunk in get_hatchet().runs.aio_subscribe_to_stream(run_id):
             try:
                 event = json.loads(chunk)
             except json.JSONDecodeError:

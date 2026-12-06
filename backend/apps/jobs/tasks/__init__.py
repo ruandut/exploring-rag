@@ -1,6 +1,6 @@
 """Demo Hatchet tasks (platform smoke tests). Importing requires HATCHET_CLIENT_TOKEN.
 
-Domain tasks live in their own app's tasks.py; see apps/jobs/registry.py.
+Domain tasks live in their own app's tasks.py; foundation.jobs.registry discovers them.
 """
 
 from .agent import demo_agent

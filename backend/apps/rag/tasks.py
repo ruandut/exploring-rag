@@ -9,12 +9,12 @@ Sync functions on purpose: they use the Django ORM, and Hatchet runs sync tasks 
 thread. close_old_connections() keeps those threads from holding stale DB connections.
 """
 
-from django.db import close_old_connections
-from hatchet_sdk import ConcurrencyExpression, ConcurrencyLimitStrategy, Context
-from hatchet_sdk.exceptions import NonRetryableException
-from pydantic import BaseModel
+from datetime import timedelta
 
-from apps.jobs.hatchet import get_hatchet
+from django.db import close_old_connections
+from foundation.jobs.hatchet import get_hatchet
+from hatchet_sdk import ConcurrencyStrategy, Context, NonRetryableError
+from pydantic import BaseModel
 
 from . import indexing, selectors, services
 
@@ -35,15 +35,15 @@ class IndexDocumentInput(BaseModel):
     input_validator=IndexDocumentInput,
     retries=INDEX_RETRIES,
     backoff_factor=2.0,
-    execution_timeout="10m",
+    execution_timeout=timedelta(minutes=10),
     # Documents queue behind the 3-per-user limit; a big upload must not be cancelled by
     # Hatchet's default 5-minute schedule timeout while it waits its turn.
-    schedule_timeout="6h",
+    schedule_timeout=timedelta(hours=6),
     # Up to 3 documents per user at once; other users' uploads interleave fairly.
-    concurrency=ConcurrencyExpression(
+    concurrency=ConcurrencyStrategy(
         expression="string(input.user_id)",
         max_runs=3,
-        limit_strategy=ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN,
+        strategy="GROUP_ROUND_ROBIN",
     ),
 )
 def index_document(input: IndexDocumentInput, ctx: Context) -> dict:
@@ -55,7 +55,7 @@ def index_document(input: IndexDocumentInput, ctx: Context) -> dict:
     except indexing.IndexingFailed as exc:
         indexing.mark_failed(input.index_id, input.document_id, str(exc))
         # Shows as failed in the Hatchet UI, without burning retries on a user error.
-        raise NonRetryableException(str(exc)) from exc
+        raise NonRetryableError(str(exc)) from exc
     except Exception as exc:
         if ctx.retry_count >= INDEX_RETRIES:
             indexing.mark_failed(
@@ -71,13 +71,15 @@ def _queue(index_id: int, document_ids: list[int]) -> None:
     if index is None:
         return
     for document_id in document_ids:
-        index_document.run_no_wait(
+        index_document.run(
             IndexDocumentInput(
                 index_id=index_id,
                 document_id=document_id,
                 user_id=index.owner_id,
                 version=index.version,
-            )
+            ),
+            # SDK 2: run() waits for the result unless told not to (run_no_wait is gone).
+            wait_for_result=False,
         )
 
 
@@ -118,10 +120,10 @@ class SyncEmbeddingInput(BaseModel):
     name="sync-embedding",
     input_validator=SyncEmbeddingInput,
     # One at a time per embedding, in order: two quick edits must not interleave.
-    concurrency=ConcurrencyExpression(
+    concurrency=ConcurrencyStrategy(
         expression="string(input.index_id)",
         max_runs=1,
-        limit_strategy=ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN,
+        strategy="GROUP_ROUND_ROBIN",
     ),
     retries=2,
     backoff_factor=2.0,

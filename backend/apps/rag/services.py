@@ -101,8 +101,9 @@ def delete_embedding(index: EmbeddingIndex) -> None:
 def start_sync(index: EmbeddingIndex, *, reindex: bool) -> None:
     from .tasks import SyncEmbeddingInput, sync_embedding
 
-    sync_embedding.run_no_wait(
-        SyncEmbeddingInput(index_id=index.pk, user_id=index.owner_id, reindex=reindex)
+    sync_embedding.run(
+        SyncEmbeddingInput(index_id=index.pk, user_id=index.owner_id, reindex=reindex),
+        wait_for_result=False,
     )
 
 

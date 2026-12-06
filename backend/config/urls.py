@@ -1,5 +1,10 @@
 from django.contrib import admin
 from django.urls import include, path
+from foundation.security.login import protect_admin_login
+
+# The Django admin's login gets the same captcha, and an "Authentication code" field for
+# people with two-factor sign-in (django-foundation, spec 0015).
+protect_admin_login()
 
 urlpatterns = [
     path("admin/", admin.site.urls),

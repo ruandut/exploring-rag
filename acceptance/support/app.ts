@@ -4,22 +4,35 @@ import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 
+import { solveCaptcha } from "./altcha.ts";
 import { APP_URL, BACKEND_DIR } from "./env.ts";
 
-export type TestUser = { username: string; password: string };
+export type TestUser = {
+  username: string;
+  password: string;
+  /** Minted by create_test_user, so being signed in skips the captcha's wait (spec 0015). */
+  tokens: { access: string; refresh: string };
+};
 
 /** A fresh user per scenario, so scenarios never see each other's data. */
-export function createTestUser(prefix = "spec"): TestUser {
-  const user = {
-    username: `${prefix}-${randomBytes(4).toString("hex")}`,
-    password: `pw-${randomBytes(8).toString("hex")}`,
-  };
-  execFileSync(
+export function createTestUser(prefix = "spec", { superuser = false } = {}): TestUser {
+  const username = `${prefix}-${randomBytes(4).toString("hex")}`;
+  const password = `pw-${randomBytes(8).toString("hex")}`;
+  const out = execFileSync(
     "uv",
-    ["run", "python", "manage.py", "create_test_user", user.username, user.password],
+    [
+      "run",
+      "python",
+      "manage.py",
+      "create_test_user",
+      username,
+      password,
+      ...(superuser ? ["--superuser"] : []),
+    ],
     { cwd: BACKEND_DIR, stdio: "pipe" },
-  );
-  return user;
+  ).toString();
+  const { access, refresh } = JSON.parse(out.trim().split("\n").at(-1)!);
+  return { username, password, tokens: { access, refresh } };
 }
 
 /** Run Python inside the Django project (for checks with no HTTP API, e.g. Hatchet crons). */
@@ -32,17 +45,32 @@ export function runDjango(code: string): string {
     .trim();
 }
 
+/** Forget rate-limit counters and spent captchas (they live in Django's cache, a Postgres table). */
+export function resetRateLimits(): void {
+  runDjango("from django.core.cache import cache\ncache.clear()");
+}
+
 export type ApiResponse = { status: number; body: any; text: string };
 
 export class ApiClient {
   accessToken: string | null = null;
   refreshToken: string | null = null;
 
+  /** Be this user: the tokens create_test_user minted, no sign-in request. */
   async login(user: TestUser): Promise<void> {
-    const res = await this.request("POST", "/api/auth/token/", user);
-    if (res.status !== 200) throw new Error(`Login failed: ${res.status} ${res.text}`);
-    this.accessToken = res.body.access;
-    this.refreshToken = res.body.refresh;
+    this.accessToken = user.tokens.access;
+    this.refreshToken = user.tokens.refresh;
+  }
+
+  /** POST /api/auth/token/ as a person would: password plus a solved captcha (spec 0015). */
+  async askForTokens(user: TestUser, extra: Record<string, unknown> = {}): Promise<ApiResponse> {
+    const altcha = await solveCaptcha();
+    return this.request("POST", "/api/auth/token/", {
+      username: user.username,
+      password: user.password,
+      altcha,
+      ...extra,
+    });
   }
 
   async request(method: string, path: string, body?: unknown): Promise<ApiResponse> {

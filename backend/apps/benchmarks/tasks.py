@@ -12,12 +12,13 @@ mid-answer polls the same flag through `is_cancelled` and stops calling the mode
 """
 
 import time
+from datetime import timedelta
 
 from django.db import close_old_connections
-from hatchet_sdk import ConcurrencyExpression, ConcurrencyLimitStrategy, Context
+from foundation.jobs.hatchet import get_hatchet
+from hatchet_sdk import ConcurrencyStrategy, Context
 from pydantic import BaseModel
 
-from apps.jobs.hatchet import get_hatchet
 from apps.providers.llm import Cancelled
 
 from . import execution, services
@@ -34,16 +35,16 @@ class CaseInput(BaseModel):
 @hatchet.task(
     name="benchmark-case",
     input_validator=CaseInput,
-    execution_timeout="10m",
+    execution_timeout=timedelta(minutes=10),
     # Cases queue behind the 2-per-user concurrency limit. Hatchet's default schedule timeout
     # (5 minutes) cancelled every case still queued after 5 minutes — with a slow local model
     # that was most of an 84-case suite. Queued cases are cheap, so let them wait.
-    schedule_timeout="12h",
+    schedule_timeout=timedelta(hours=12),
     retries=0,
-    concurrency=ConcurrencyExpression(
+    concurrency=ConcurrencyStrategy(
         expression="string(input.user_id)",
         max_runs=2,
-        limit_strategy=ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN,
+        strategy="GROUP_ROUND_ROBIN",
     ),
 )
 def benchmark_case(input: CaseInput, ctx: Context) -> dict:
@@ -90,8 +91,8 @@ class RunInput(BaseModel):
 @hatchet.task(
     name="benchmark-run",
     input_validator=RunInput,
-    execution_timeout="12h",
-    schedule_timeout="12h",
+    execution_timeout=timedelta(hours=12),
+    schedule_timeout=timedelta(hours=12),
     retries=0,
 )
 def benchmark_run(input: RunInput, ctx: Context) -> dict:

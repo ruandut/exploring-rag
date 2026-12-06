@@ -5,12 +5,11 @@ Spec 0003 replaces the fake loop with parse → chunk → embed → upsert into 
 
 import asyncio
 
-from hatchet_sdk import ConcurrencyExpression, ConcurrencyLimitStrategy, Context
+from foundation.jobs.hatchet import get_hatchet
+from hatchet_sdk import ConcurrencyStrategy, Context
 from pydantic import BaseModel
 
 from apps.realtime.events import asend_to_user
-
-from ..hatchet import get_hatchet
 
 hatchet = get_hatchet()
 
@@ -27,10 +26,10 @@ class DemoIndexInput(BaseModel):
     backoff_factor=2.0,
     # At most 2 indexing runs per user at a time; extra runs wait their turn instead of
     # starving other users. The CEL expression groups runs by the input's user_id.
-    concurrency=ConcurrencyExpression(
+    concurrency=ConcurrencyStrategy(
         expression="string(input.user_id)",
         max_runs=2,
-        limit_strategy=ConcurrencyLimitStrategy.GROUP_ROUND_ROBIN,
+        strategy="GROUP_ROUND_ROBIN",
     ),
 )
 async def demo_index(input: DemoIndexInput, ctx: Context) -> dict:
