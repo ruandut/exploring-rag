@@ -245,3 +245,6 @@ ruleset, in every repository that follows this flow: nothing in the repo enforce
 - Never push to `main`. Never merge a pull request or turn on auto-merge unless Ruan asks.
 - A Dependabot bump of `hatchet-lite` or `hatchet-sdk` isn't proven by CI (it never starts a
   worker): check `make worker` connects and a task runs before merging.
+- When moving django-foundation to a new tag, read the **Upgrade steps** of every version after
+  the current one in its README's Release notes, oldest first, do them, then run
+  `manage.py check`.
