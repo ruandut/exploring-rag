@@ -17,7 +17,7 @@ proof-of-work captchas, rate limiting and TOTP / WebAuthn second factors work.
 
 ## Scope
 - In:
-  - django-foundation **v0.3.1** (release tarball, `uv add`), which brings hatchet-sdk 2.
+  - django-foundation **v0.4.0** (release tarball, `uv add`), which brings hatchet-sdk 2.
   - `foundation.security`: the ALTCHA proof-of-work captcha on `POST /api/auth/token/` and on
     the Django admin's login; per-IP and per-account rate limits (DRF throttles); the Content
     Security Policy, Permissions-Policy and other security headers on Django's responses; a
@@ -232,3 +232,8 @@ proof-of-work captchas, rate limiting and TOTP / WebAuthn second factors work.
   `EmptyModel` is gone (the cron task has its own `NoInput`). `ctx.put_stream` and
   `runs.aio_subscribe_to_stream` still work but are deprecated in favour of durable topic
   streams (`hatchet.streams`); moving the agent stream onto those is left for later.
+- **Moved to django-foundation 0.4.0 (2026-12-06)**: secure by default. `foundation.security`
+  now takes `debug=DEBUG`; with DEBUG off, cookies are https-only and HSTS is sent unless
+  `HTTPS=false`. RAG Lab passes its DEBUG (true in the dev `.env`), so sign-in over plain http
+  on :5173 / :8000 is unchanged. `XFrameOptionsMiddleware` is now in `SECURITY_MIDDLEWARE`, so
+  `MIDDLEWARE` no longer lists it a second time.

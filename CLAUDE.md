@@ -101,7 +101,7 @@ Rules:
   Inputs are Pydantic models with IDs only (JSON-serialisable). Enqueue from views inside
   `transaction.on_commit(...)` once a task depends on rows written in the same request.
   Declare retries / concurrency / rate limits on the task, not in callers.
-  hatchet-sdk 2 (via django-foundation 0.3.x): start a run without waiting with
+  hatchet-sdk 2 (via django-foundation 0.4.x): start a run without waiting with
   `task.run(input, wait_for_result=False)` / `await task.aio_run(…, wait_for_result=False)`;
   limits are `ConcurrencyStrategy(expression=…, max_runs=…, strategy="GROUP_ROUND_ROBIN")`,
   timeouts are `timedelta`s, a user error raises `NonRetryableError`.
@@ -245,3 +245,6 @@ ruleset, in every repository that follows this flow: nothing in the repo enforce
 - Never push to `main`. Never merge a pull request or turn on auto-merge unless Ruan asks.
 - A Dependabot bump of `hatchet-lite` or `hatchet-sdk` isn't proven by CI (it never starts a
   worker): check `make worker` connects and a task runs before merging.
+- When moving django-foundation to a new tag, read the **Upgrade steps** of every version after
+  the current one in its README's Release notes, oldest first, do them, then run
+  `manage.py check`.

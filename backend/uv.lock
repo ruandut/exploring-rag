@@ -593,16 +593,16 @@ wheels = [
 
 [[package]]
 name = "django"
-version = "6.1.2"
+version = "6.1.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "asgiref" },
     { name = "sqlparse" },
     { name = "tzdata", marker = "sys_platform == 'win32'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/89/24/20d187a22ac821288b53c53b8f696019dcb0c7b4f973f052ade19392c74d/django-6.1.2.tar.gz", hash = "sha256:a1e92451ccb8b514e91bbb3b6d186d20b4030558f116b5d9de6535455ff210b7", size = 11251425, upload-time = "2026-10-06T12:53:29.622Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/24/ee/343918ea09635e6971a2ade48e3d5faf44a2fc26d5b2afc83aa818b66ecd/django-6.1.4.tar.gz", hash = "sha256:15426d60693e8d1cdeb73cbbb776a2222a6953cf9e16de32e303bd9581e3cbef", size = 11335413, upload-time = "2026-12-02T12:54:18.173Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c9/83/90ff2dbfac7b519ed77620bdbb827cd2d1a83faf00d076bf95056428bce7/django-6.1.2-py3-none-any.whl", hash = "sha256:141efee6ec64d1db6db90683bf734c550102450f444fb099063b0be1bd27d991", size = 8420684, upload-time = "2026-10-06T12:53:17.381Z" },
+    { url = "https://files.pythonhosted.org/packages/5e/fa/9d178231a76bcfbf70335e39dabdb7ab78ab31ed8b88592c2e984fc7f506/django-6.1.4-py3-none-any.whl", hash = "sha256:941282c664a01ab88c5d895c53ddcd30bb171df880a8f21cae526823ee6ce57b", size = 8440762, upload-time = "2026-12-02T12:54:11.868Z" },
 ]
 
 [[package]]
@@ -661,8 +661,8 @@ wheels = [
 
 [[package]]
 name = "django-foundation"
-version = "0.3.1"
-source = { url = "https://github.com/ruandut/django-foundation/archive/refs/tags/v0.3.1.tar.gz" }
+version = "0.4.0"
+source = { url = "https://github.com/ruandut/django-foundation/archive/refs/tags/v0.4.0.tar.gz" }
 dependencies = [
     { name = "django" },
     { name = "django-allauth", extra = ["mfa"] },
@@ -673,12 +673,12 @@ dependencies = [
     { name = "hatchet-sdk" },
     { name = "psycopg", extra = ["binary"] },
 ]
-sdist = { hash = "sha256:435a4f688ce48544ea8711aff29915f0e99c2bbef3b21617999c0658ca202fab" }
+sdist = { hash = "sha256:236269e7d4732dc0a89fb2bf242064e4eaf90da4ccd3527c0f15774c4d1d445f" }
 
 [package.metadata]
 requires-dist = [
-    { name = "boto3", marker = "extra == 's3'", specifier = ">=1.44.9" },
-    { name = "django", specifier = ">=6.1,<6.2" },
+    { name = "boto3", marker = "extra == 's3'", specifier = ">=1.44.18" },
+    { name = "django", specifier = ">=6.1.4,<6.2" },
     { name = "django-allauth", extras = ["mfa"], specifier = ">=65.23,<66" },
     { name = "django-altcha", specifier = ">=1.0.0" },
     { name = "django-environ", specifier = ">=0.14.0" },
@@ -1774,7 +1774,7 @@ requires-dist = [
     { name = "django", specifier = ">=6.1,<6.2" },
     { name = "django-cors-headers", specifier = ">=4.9.0" },
     { name = "django-environ", specifier = ">=0.14.0" },
-    { name = "django-foundation", url = "https://github.com/ruandut/django-foundation/archive/refs/tags/v0.3.1.tar.gz" },
+    { name = "django-foundation", url = "https://github.com/ruandut/django-foundation/archive/refs/tags/v0.4.0.tar.gz" },
     { name = "djangorestframework", specifier = ">=3.18.3" },
     { name = "djangorestframework-simplejwt", specifier = ">=5.5.1" },
     { name = "google-genai", specifier = ">=2.33.0" },
