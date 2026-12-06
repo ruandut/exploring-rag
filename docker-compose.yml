@@ -34,7 +34,7 @@ services:
   # Hatchet engine + API + dashboard in one container. Uses Postgres as its own
   # message queue (no RabbitMQ). Dashboard: http://localhost:8888
   hatchet:
-    image: ghcr.io/hatchet-dev/hatchet/hatchet-lite:v0.110.5
+    image: ghcr.io/hatchet-dev/hatchet/hatchet-lite:v0.122.3
     depends_on:
       postgres:
         condition: service_healthy
