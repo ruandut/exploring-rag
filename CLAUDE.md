@@ -100,7 +100,7 @@ Rules:
   Inputs are Pydantic models with IDs only (JSON-serialisable). Enqueue from views inside
   `transaction.on_commit(...)` once a task depends on rows written in the same request.
   Declare retries / concurrency / rate limits on the task, not in callers.
-  hatchet-sdk 2 (via django-foundation 0.3.0): start a run without waiting with
+  hatchet-sdk 2 (via django-foundation 0.3.x): start a run without waiting with
   `task.run(input, wait_for_result=False)` / `await task.aio_run(…, wait_for_result=False)`;
   limits are `ConcurrencyStrategy(expression=…, max_runs=…, strategy="GROUP_ROUND_ROBIN")`,
   timeouts are `timedelta`s, a user error raises `NonRetryableError`.

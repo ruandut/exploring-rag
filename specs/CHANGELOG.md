@@ -140,4 +140,7 @@
   Every Hatchet call that changed in SDK 2 was migrated (starting runs, concurrency limits,
   timeouts, events, the stream relay, crons); nothing visible changes, and all 121 scenarios
   pass on it.
+- **django-foundation 0.3.1.** Fixes "That was too quick" on the Django admin's login when you
+  click Log in as soon as the captcha says Verified. Nothing changes in RAG Lab's code; the
+  acceptance test's wait for the old bug is removed.
 
