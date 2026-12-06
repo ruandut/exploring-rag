@@ -39,6 +39,7 @@ frontend/                React app (Vite+)
   src/features/system-design/content.ts   ← System Design page content (keep in sync!)
 specs/                   one executable spec per feature (*.feature.md, Markdown with Gherkin)
 acceptance/              Cucumber.js step definitions, page objects, API/socket clients, fake LLM
+.github/                 CI workflow, Dependabot, CODEOWNERS, pull request template (see CI/CD)
 infra/                   docker init scripts
 docker-compose.yml       Postgres+pgvector, Redis, hatchet-lite (infra only)
 ```
@@ -186,6 +187,54 @@ Specs live in `specs/` (see `specs/README.md`). The user writes or edits a spec;
 5. `specs/CHANGELOG.md` gets an entry; `specs/README.md` index updated.
 6. **Commit to memory**: update the Claude memory file for this project with what changed and
    any decision made (and why), so future sessions keep the same architecture.
-7. Offer a git commit: `spec <id>: <title>`.
+7. Offer a git commit on the spec's branch (`spec <id>: <title>`), then a pull request into
+   `main` (see CI/CD).
 
 If a spec conflicts with the architecture table above, stop and raise it before coding.
+
+## CI/CD
+
+We use **trunk-based development**: `main` is the only long-lived branch, every change reaches it
+through a short-lived branch and a pull request, and `main` is always green. Nothing is deployed
+or released: RAG Lab runs on a developer's machine. The README's "CI/CD" section is the
+contributor-facing version of this.
+
+### The flow
+
+1. Cut a branch from an up-to-date `main`: `spec/NNNN-short-name` for a feature (the spec file's
+   name, with its spec, code, tests and docs), else `fix/…`, `docs/…`, `chore/…`. Keep it small
+   and short-lived: hours or days, not weeks.
+2. Run `make test`, `make check` and, for a spec, `make acceptance`; then push and open a pull
+   request into `main`. Fill in the template's Spec, Docs and Tested lines.
+3. **CI** runs on the pull request. It must pass, and the branch must be up to date with `main`.
+4. Merge (merge commits only). Delete the branch. CI runs again on `main`.
+
+### Workflows and automation
+
+| What | Where | Runs on | Does |
+|---|---|---|---|
+| CI | `.github/workflows/ci.yml` | every pull request; pushes to `main` | `lint`: ruff check and format (only the `lint` dependency group), the frontend's `vp build` and `vp check`, the acceptance steps' `tsc`, i.e. `make check`. `test`: pytest against a pgvector Postgres 18 service with throwaway secrets and an unsigned placeholder Hatchet token, i.e. `make test`. A newer push to the same ref cancels the older run. |
+| Dependabot | `.github/dependabot.yml` | weekly; security advisories as they land | Pull requests into `main`: grouped minor and patch updates per ecosystem (uv, npm for `frontend/` and `acceptance/`, Actions, Compose images), majors on their own. Vite+ and django-foundation are upgraded by hand. |
+| CodeQL | GitHub's default setup (Settings → Code security) | pull requests into `main`; pushes to `main`; weekly | Code scanning. A finding is a review comment on the pull request, and unresolved comments block the merge. |
+
+- **`make acceptance` is not in CI**: it needs the whole app (API, worker, Vite, Hatchet, Redis,
+  Chromium). Run it locally before opening a spec's pull request, and say so under Tested.
+- **Tests must not need Redis or a Hatchet server.** CI has neither: tests use the in-memory
+  channel layer and fake Hatchet. A new setting that tests need goes into `ci.yml`'s `test` env
+  as a throwaway value too, or CI fails while your local `.env` hides it.
+- **Actions are pinned to commit SHAs**, with the version in a comment (`@<sha> # v7.0.1`).
+  Add new ones the same way; Dependabot keeps them current.
+
+### Rules on GitHub
+
+Rulesets live on GitHub, not in the repo (Settings → Rules), with no one able to bypass them.
+**Protect main** requires a pull request (all review threads resolved, merge commits only), the
+`lint` and `test` checks, and the branch up to date; blocks force pushes and deletion. The job
+names `lint` and `test` are its required checks: rename or add a required job only together with
+it, or every pull request waits forever.
+
+### Working rules
+
+- Never push to `main`. Never merge a pull request or turn on auto-merge unless Ruan asks.
+- A Dependabot bump of `hatchet-lite` or `hatchet-sdk` isn't proven by CI (it never starts a
+  worker): check `make worker` connects and a task runs before merging.

@@ -9,6 +9,7 @@ and watch them think, search and answer in real time. Built to learn the stack:
 - What is used for what → [ARCHITECTURE.md](ARCHITECTURE.md)
 - How we work (rules for Claude) → [CLAUDE.md](CLAUDE.md)
 - Features as executable specs → [specs/](specs/README.md)
+- Branches, pull requests and CI → [CI/CD](#cicd)
 - In the app → **System design** page (architecture + RAG step by step)
 
 ## Prerequisites
@@ -185,8 +186,61 @@ Cases can be imported/exported as JSONL, one JSON object per line:
 
 1. Copy `specs/_TEMPLATE.md` to `specs/000N-name.md`, describe it, and write acceptance tests.
 2. Set it to **Approved** and ask Claude: *"implement spec 000N"*.
-3. Claude builds it, adds `test_at_000N_*` tests, and updates the System Design page,
-   ARCHITECTURE.md, the changelog and its memory (see CLAUDE.md → Definition of done).
+3. Claude builds it on a `spec/000N-name` branch, adds `test_at_000N_*` tests, and updates the
+   System Design page, ARCHITECTURE.md, the changelog and its memory (see CLAUDE.md → Definition
+   of done).
+4. It reaches `main` through a pull request, like every change (below).
+
+## CI/CD
+
+This project uses **trunk-based development**, as most open-source projects do: `main` is the
+only long-lived branch, every change reaches it through a short-lived branch and a pull request,
+and `main` is always green. There's no deployment or release: RAG Lab runs on your machine.
+
+### Making a change
+
+1. Branch from an up-to-date `main`: `spec/NNNN-short-name` for a feature (see
+   [specs](specs/README.md)), or `fix/…`, `docs/…`, `chore/…`. Keep it small and short-lived.
+2. Run `make test` and `make check` (and `make acceptance` for a spec), push, and open a pull
+   request into `main`. The template asks which spec it builds, which docs it updated, and what
+   was tested.
+3. CI must pass, and the branch must be up to date with `main`. Code scanning comments on the
+   pull request too, and every review thread must be resolved before it can merge.
+4. Merge, and delete the branch.
+
+### The pipeline
+
+| Step | Workflow | What happens |
+|---|---|---|
+| Pull request | CI (`.github/workflows/ci.yml`) | `lint` (ruff, the frontend's build and `vp check`, the acceptance steps' types: `make check`) and `test` (pytest against Postgres 18 + pgvector: `make test`), side by side. Both are required. |
+| Pull request | CodeQL (GitHub's default setup) | Scans the change; findings show up as review comments. |
+| Merge to `main` | CI | Runs again on `main`. |
+| Weekly, and on new advisories | Dependabot (`.github/dependabot.yml`) | Opens pull requests into `main` for Python, the frontend, the acceptance tests, Actions and the Compose images: grouped minor and patch updates, majors on their own, security fixes as soon as they're published. |
+
+The executable specs (`make acceptance`) aren't in CI, because they need the whole app running
+with a browser; run them locally before opening a spec's pull request.
+
+GitHub rulesets enforce it: `main` takes no direct pushes or force pushes, can't be deleted, and
+only takes a pull request whose required checks pass. Actions are pinned to commit SHAs, and
+Dependabot keeps them current. To report a security problem, see [SECURITY.md](SECURITY.md).
+
+### Upgrading Vite+
+
+Dependabot skips Vite+, because `vite-plus` pins an exact `vite-plus-core` that the catalog's
+`vite` alias has to match. To upgrade it, look up the newest version and the core it pins, in
+`frontend/`:
+
+```bash
+pnpm view vite-plus version
+pnpm view vite-plus@X.Y.Z dependencies.vite
+```
+
+Then, on a `chore/…` branch, set `vite-plus` to that version and the catalog's `vite` alias to the
+core it printed, both in `frontend/pnpm-workspace.yaml`. Run `vp install`, `vp build` and
+`vp check`. If `vite-plus` and the alias disagree, `vp` refuses to run.
+
+django-foundation is skipped too (it's a tagged tarball URL): bump the tag in
+`backend/pyproject.toml` and run `uv lock` when a new version is out.
 
 ## Troubleshooting
 

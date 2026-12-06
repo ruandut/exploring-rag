@@ -1,0 +1,54 @@
+# Version updates come weekly; security updates as soon as an advisory lands. Both open pull
+# requests into main, like any other change.
+#
+# Not covered: django-foundation (a tagged tarball URL in backend/pyproject.toml, bumped by hand
+# alongside the owner's other projects) and Vite+ (README, "Upgrading Vite+").
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /backend
+    schedule:
+      interval: weekly
+    groups:
+      python:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    # vite-plus pins an exact vite-plus-core, which the catalog's vite alias must match. Dependabot
+    # bumps vite-plus without the alias and breaks vp, so these are upgraded by hand (README).
+    ignore:
+      - dependency-name: vite-plus
+      - dependency-name: vite
+      - dependency-name: "@voidzero-dev/vite-plus-core"
+    groups:
+      frontend:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /acceptance
+    schedule:
+      interval: weekly
+    groups:
+      acceptance:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Postgres+pgvector, Redis and hatchet-lite. hatchet-lite must stay compatible with hatchet-sdk
+  # (backend/pyproject.toml): check the worker still connects before merging its bump.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
