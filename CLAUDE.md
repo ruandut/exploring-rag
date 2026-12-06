@@ -250,8 +250,9 @@ Repository settings that go with it (Settings → General → Pull Requests): me
 (no squash or rebase), **Always suggest updating pull request branches** on (the "Update branch"
 button), **Automatically delete head branches** on, and auto-merge off. Set all of these, and the
 ruleset, in every repository that follows this flow: nothing in the repo enforces them.
-A second ruleset, **Protect release tags**, should block updating and deleting `v*` tags, so a
-deployed tag can't change under a deploy.
+A second ruleset, **Protect release tags** (target: tags `v*`, no bypass), blocks deleting,
+updating and force-pushing them, so a deployed tag can't change under a deploy. It leaves
+creation open: the Release workflow creates the tags.
 
 ### Working rules
 
