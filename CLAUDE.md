@@ -245,3 +245,6 @@ ruleset, in every repository that follows this flow: nothing in the repo enforce
 - Never push to `main`. Never merge a pull request or turn on auto-merge unless Ruan asks.
 - A Dependabot bump of `hatchet-lite` or `hatchet-sdk` isn't proven by CI (it never starts a
   worker): check `make worker` connects and a task runs before merging.
+- After a pgvector image bump, existing databases keep the old extension version until
+  `docker compose exec postgres psql -U rag -d rag -c 'ALTER EXTENSION vector UPDATE'`;
+  CI and test databases are created fresh, so they never need it.
