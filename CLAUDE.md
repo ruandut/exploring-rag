@@ -206,8 +206,10 @@ contributor-facing version of this.
    and short-lived: hours or days, not weeks.
 2. Run `make test`, `make check` and, for a spec, `make acceptance`; then push and open a pull
    request into `main`. Fill in the template's Spec, Docs and Tested lines.
-3. **CI** runs on the pull request. It must pass, and the branch must be up to date with `main`.
-4. Merge (merge commits only). Delete the branch. CI runs again on `main`.
+3. **CI** runs on the pull request. It must pass, and the branch must be up to date with `main`
+   ("Update branch" when it isn't).
+4. Merge (merge commits only). GitHub deletes the branch; delete your local copy. CI runs again
+   on `main`.
 
 ### Workflows and automation
 
@@ -232,6 +234,11 @@ Rulesets live on GitHub, not in the repo (Settings → Rules), with no one able 
 `lint` and `test` checks, and the branch up to date; blocks force pushes and deletion. The job
 names `lint` and `test` are its required checks: rename or add a required job only together with
 it, or every pull request waits forever.
+
+Repository settings that go with it (Settings → General → Pull Requests): merge commits only
+(no squash or rebase), **Always suggest updating pull request branches** on (the "Update branch"
+button), **Automatically delete head branches** on, and auto-merge off. Set all of these, and the
+ruleset, in every repository that follows this flow: nothing in the repo enforces them.
 
 ### Working rules
 

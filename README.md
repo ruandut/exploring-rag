@@ -204,9 +204,10 @@ and `main` is always green. There's no deployment or release: RAG Lab runs on yo
 2. Run `make test` and `make check` (and `make acceptance` for a spec), push, and open a pull
    request into `main`. The template asks which spec it builds, which docs it updated, and what
    was tested.
-3. CI must pass, and the branch must be up to date with `main`. Code scanning comments on the
-   pull request too, and every review thread must be resolved before it can merge.
-4. Merge, and delete the branch.
+3. CI must pass, and the branch must be up to date with `main` (press **Update branch** when it
+   isn't). Code scanning comments on the pull request too, and every review thread must be
+   resolved before it can merge.
+4. Merge. GitHub deletes the branch.
 
 ### The pipeline
 
@@ -221,8 +222,10 @@ The executable specs (`make acceptance`) aren't in CI, because they need the who
 with a browser; run them locally before opening a spec's pull request.
 
 GitHub rulesets enforce it: `main` takes no direct pushes or force pushes, can't be deleted, and
-only takes a pull request whose required checks pass. Actions are pinned to commit SHAs, and
-Dependabot keeps them current. To report a security problem, see [SECURITY.md](SECURITY.md).
+only takes a pull request whose required checks pass and whose branch is up to date. Pull
+requests merge with a merge commit, GitHub offers **Update branch** when one falls behind, and
+merged branches are deleted. Actions are pinned to commit SHAs, and Dependabot keeps them
+current. To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ### Upgrading Vite+
 
