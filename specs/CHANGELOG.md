@@ -148,10 +148,14 @@
   `HTTPS` now only overrides. `config/settings.py` passes `debug=DEBUG` so the local dev setup
   (plain http) keeps working, and drops its own `XFrameOptionsMiddleware` (now part of
   `SECURITY_MIDDLEWARE`). New `manage.py check` checks (`foundation.E004`, `E005`, `W006`,
-  `W007`); W007 shows only with `DEBUG` off and no `NUM_PROXIES`, which RAG Lab never runs.
+  `W007`); W007 shows only with `DEBUG` off and no `NUM_PROXIES` (a deploy behind a TLS proxy sets it).
   Django 6.1.2 → 6.1.4 came with the lock update.
 - **django-foundation 0.4.1.** No upgrade steps; adds the `foundation.W008` check, which warns
   when DEBUG is on but cookies are https-only (`debug=DEBUG` not passed). CLAUDE.md now says how
   to move foundation to a new tag: do each newer version's **Upgrade steps**, oldest first,
   then `manage.py check`.
-
+- **Releases, and RAG Lab 0.2.0.** `.github/workflows/release.yml` (adapted from
+  django-foundation's) tags `vX.Y.Z` and publishes a GitHub Release once CI passes on a `main`
+  commit whose `backend/pyproject.toml` version is new; `frontend/package.json` must match. Notes
+  come from the README's new "Release notes" section via `scripts/release_notes.py`, which
+  refuses a version without **Deploy steps**. First release: 0.2.0.

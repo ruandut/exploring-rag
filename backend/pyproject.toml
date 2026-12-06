@@ -1,6 +1,6 @@
 [project]
 name = "rag-backend"
-version = "0.1.0"
+version = "0.2.0"
 description = "RAG learning project: Django + DRF + Channels + Hatchet + pgvector"
 authors = [
     { name = "Ruan", email = "ruan@sdx.co.za" }

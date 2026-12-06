@@ -195,7 +195,8 @@ Cases can be imported/exported as JSONL, one JSON object per line:
 
 This project uses **trunk-based development**, as most open-source projects do: `main` is the
 only long-lived branch, every change reaches it through a short-lived branch and a pull request,
-and `main` is always green. There's no deployment or release: RAG Lab runs on your machine.
+and `main` is always green. Merging doesn't release anything: a release is a deliberate version
+bump, and deploys take a release's `vX.Y.Z` tag, never a branch.
 
 ### Making a change
 
@@ -216,6 +217,7 @@ and `main` is always green. There's no deployment or release: RAG Lab runs on yo
 | Pull request | CI (`.github/workflows/ci.yml`) | `lint` (ruff, the frontend's build and `vp check`, the acceptance steps' types: `make check`) and `test` (pytest against Postgres 18 + pgvector: `make test`), side by side. Both are required. |
 | Pull request | CodeQL (GitHub's default setup) | Scans the change; findings show up as review comments. |
 | Merge to `main` | CI | Runs again on `main`. |
+| CI passes on `main` | Release (`.github/workflows/release.yml`) | If the version is new, tags it and publishes a GitHub Release (below); otherwise does nothing. |
 | Weekly, and on new advisories | Dependabot (`.github/dependabot.yml`) | Opens pull requests into `main` for Python, the frontend, the acceptance tests, Actions and the Compose images: grouped minor and patch updates, majors on their own, security fixes as soon as they're published. |
 
 The executable specs (`make acceptance`) aren't in CI, because they need the whole app running
@@ -226,6 +228,27 @@ only takes a pull request whose required checks pass and whose branch is up to d
 requests merge with a merge commit, GitHub offers **Update branch** when one falls behind, and
 merged branches are deleted. Actions are pinned to commit SHAs, and Dependabot keeps them
 current. To report a security problem, see [SECURITY.md](SECURITY.md).
+
+### Releasing
+
+The version lives in `backend/pyproject.toml`, and `frontend/package.json` must match it (the
+Release workflow refuses to tag when they differ). To release:
+
+1. On a `release/X.Y.Z` branch, set the version in both files, run `uv lock` in `backend/`, and
+   add a `### X.Y.Z` section under [Release notes](#release-notes) below, starting with its
+   **Deploy steps**: what a deploy must do or change for this version (new settings, a
+   migration that needs care), or "none".
+2. Open its pull request into `main` and merge it once CI passes.
+3. When CI passes on that merge, Release sees a version with no `vX.Y.Z` tag yet: it tags the
+   commit and publishes a GitHub Release whose notes are that section, then the pull requests
+   merged since the last release. If it fails partway, **Run workflow** on Release (from
+   `main`) retries it.
+4. Deploy the tag. Merges that leave the version alone release nothing.
+
+Versions follow [semantic versioning](https://semver.org): **patch** for fixes, **minor** for
+features or anything a deploy must change. Before 1.0, minor versions stand in for breaking
+changes. A version such as `0.3.0rc1` goes out as a pre-release. Never move or delete a published
+`v*` tag: a deploy may point at it.
 
 ### Upgrading Vite+
 
@@ -242,8 +265,38 @@ Then, on a `chore/…` branch, set `vite-plus` to that version and the catalog's
 core it printed, both in `frontend/pnpm-workspace.yaml`. Run `vp install`, `vp build` and
 `vp check`. If `vite-plus` and the alias disagree, `vp` refuses to run.
 
-django-foundation is skipped too (it's a tagged tarball URL): bump the tag in
-`backend/pyproject.toml` and run `uv lock` when a new version is out.
+django-foundation is skipped too (it's a tagged tarball URL). To move to a new tag, do the
+**Upgrade steps** of every version after the current one (its README's Release notes, oldest
+first), bump the tag in `backend/pyproject.toml`, run `uv lock`, then `manage.py check`.
+
+## Release notes
+
+Each version starts with its **Deploy steps**: what a deploy changes when it moves to that
+version ("none" when nothing). Do them for every version after the one you run, oldest first.
+The same notes open each version's GitHub Release.
+
+### 0.2.0
+
+The first release.
+
+**Deploy steps**
+
+- Copy `backend/.env.example` to `backend/.env` and fill it in, with `DEBUG=false` and a long
+  random `DJANGO_SECRET_KEY` (`make setup` generates the encryption keys, not this one), then
+  run the migrations (`uv run python manage.py migrate`).
+- With `DEBUG` off, the session and CSRF cookies are https-only and browsers get HSTS
+  (django-foundation 0.4). Behind a proxy that ends TLS, set `NUM_PROXIES` to the number of
+  proxies in front of Django, or Django sees every request as http and sends no HSTS. Served
+  over plain http, set `HTTPS=false`, or sign-in breaks.
+- Run `uv run python manage.py check --deploy` and act on what it reports. Two warnings are
+  expected: `security.W008` (redirecting http to https is the proxy's job) and
+  `security.W021` (HSTS preload is a commitment for the whole domain, left out on purpose).
+
+**What changed**
+
+- Everything up to and including spec 0016, on django-foundation 0.4.1 (captcha, rate limits,
+  two-factor sign-in, security headers).
+- Releases: a version bump merged into `main` is tagged and published by the Release workflow.
 
 ## Troubleshooting
 

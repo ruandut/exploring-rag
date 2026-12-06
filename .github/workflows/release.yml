@@ -1,0 +1,94 @@
+name: Release
+
+# After CI passes on main: if the version in backend/pyproject.toml has no tag yet, tag that
+# commit vX.Y.Z and publish a GitHub Release. Its notes are the README's "Release notes" section
+# for that version (deploy steps first, via scripts/release_notes.py), then GitHub's list of the
+# pull requests merged since the last release. Merges that don't change the version release
+# nothing. A version like 0.3.0rc1 is marked as a pre-release. Same flow as django-foundation's,
+# minus the wheel: RAG Lab is an app, so you deploy a tag rather than install a package.
+#
+# "Run workflow" on main retries main's last commit, e.g. after `gh release create` failed. It
+# releases only if that version hasn't been released.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write # create the tag and the release
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # By hand, or after a CI run for a push to main that passed: never for pull requests, never
+    # on red. (Not `lint` or `test`: those names are the required checks of "Protect main".)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Only main is released
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          echo "Run this from main: deploys take what it releases." >&2
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+
+      # backend/pyproject.toml holds the version; frontend/package.json must say the same, so a
+      # release never ships a frontend that claims another version.
+      - name: Read the version
+        id: version
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("backend/pyproject.toml", "rb"))["project"]["version"])')
+          frontend=$(python3 -c 'import json; print(json.load(open("frontend/package.json"))["version"])')
+          if [ "$version" != "$frontend" ]; then
+            echo "backend/pyproject.toml says $version but frontend/package.json says $frontend." >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "v$version is already released; nothing to do."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+          # PEP 440 pre-releases: 1.2.0a1, 1.2.0b2, 1.2.0rc1, 1.2.0.dev1
+          if [[ "$version" =~ (a|b|rc|\.dev)[0-9]+$ ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Fails before tagging when the README has no notes (or no deploy steps) for the version.
+      - name: Release notes
+        if: steps.version.outputs.new == 'true'
+        run: |
+          python3 scripts/release_notes.py "${{ steps.version.outputs.version }}" \
+            "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/notes.md"
+
+      - name: Tag and publish the release
+        if: steps.version.outputs.new == 'true'
+        run: |
+          flags=()
+          if [ "${{ steps.version.outputs.prerelease }}" = "true" ]; then flags+=(--prerelease); fi
+          gh release create "${{ steps.version.outputs.tag }}" \
+            --target "$SHA" \
+            --title "${{ steps.version.outputs.tag }}" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --generate-notes \
+            "${flags[@]}"
