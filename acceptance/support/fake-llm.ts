@@ -52,13 +52,18 @@ const TOPICS: string[][] = [
 ];
 const TOPIC_OF = new Map(TOPICS.flatMap((words, dim) => words.map((w) => [w, dim] as const)));
 
+// The model name comes from the request, so cap the vector size it can ask for: an
+// "embed-999999999" model would otherwise make us allocate a huge array.
+const MAX_EMBEDDING_DIMENSIONS = 4096;
+
 export function dimensionsOf(model: string): number {
   const n = Number(/-(\d+)$/.exec(model)?.[1]);
-  return n > 0 ? n : FAKE_EMBEDDING_DIMENSIONS;
+  return n > 0 ? Math.min(n, MAX_EMBEDDING_DIMENSIONS) : FAKE_EMBEDDING_DIMENSIONS;
 }
 
 function embed(text: string, dims = FAKE_EMBEDDING_DIMENSIONS): number[] {
-  const v = new Array(Math.max(dims, FAKE_EMBEDDING_DIMENSIONS)).fill(0);
+  const size = Math.min(Math.max(dims, FAKE_EMBEDDING_DIMENSIONS), MAX_EMBEDDING_DIMENSIONS);
+  const v = new Array(size).fill(0);
   for (const word of text.toLowerCase().match(/[a-z]+/g) ?? []) {
     const dim = TOPIC_OF.get(word);
     if (dim !== undefined) v[dim] += 1;

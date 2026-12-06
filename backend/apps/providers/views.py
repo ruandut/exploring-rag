@@ -52,7 +52,7 @@ def _models_response(request, adapter) -> Response:
     try:
         return Response(catalog.catalogue(adapter, want=want))
     except ProviderError as exc:
-        return Response({"detail": services.error_message(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+        return Response({"detail": exc.detail}, status=status.HTTP_502_BAD_GATEWAY)
 
 
 @api_view(["GET"])

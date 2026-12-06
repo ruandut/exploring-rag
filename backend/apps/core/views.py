@@ -1,9 +1,13 @@
+import logging
+
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
 from django.db import connection
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+
+logger = logging.getLogger(__name__)
 
 
 @api_view(["GET"])
@@ -19,11 +23,15 @@ def health(request):
             row = cur.fetchone()
         checks["postgres"] = "ok"
         checks["pgvector"] = row[0] if row else "missing"
-    except Exception as exc:  # noqa: BLE001 - surface any failure as a status string
-        checks["postgres"] = f"error: {exc}"
+    # Anyone can call this endpoint (AllowAny), so the reason for a failure goes to the server
+    # log, never into the response: driver errors can name hosts, users and file paths.
+    except Exception:  # noqa: BLE001 - surface any failure as a status string
+        logger.exception("Health check: Postgres is unavailable")
+        checks["postgres"] = "error"
     try:
         async_to_sync(get_channel_layer().send)("health.check", {"type": "noop"})
         checks["redis"] = "ok"
-    except Exception as exc:  # noqa: BLE001
-        checks["redis"] = f"error: {exc}"
+    except Exception:  # noqa: BLE001
+        logger.exception("Health check: Redis (channel layer) is unavailable")
+        checks["redis"] = "error"
     return Response(checks)
