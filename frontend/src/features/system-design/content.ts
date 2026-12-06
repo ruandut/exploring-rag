@@ -4,7 +4,7 @@
 // MUST update this file in the same change. Bump LAST_UPDATED when you do.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const LAST_UPDATED = "2026-12-06 · specs 0015 Captcha & 2FA, 0016 Login walkthrough";
+export const LAST_UPDATED = "2026-12-06 · CI on pull requests, trunk-based development";
 
 /** live = works end-to-end today · demo = wired up with fake data · planned = spec drafted */
 export type Status = "live" | "demo" | "planned";
@@ -537,21 +537,21 @@ export const TEST_LAYERS: TestLayer[] = [
     tool: "pytest · pytest-django · Channels communicator",
     proves:
       "Services, serializers, permissions, websocket protocol — fast, with fakes for Hatchet and the LLM.",
-    runs: "make test",
+    runs: "make test · CI on every pull request",
     where: "backend/apps/*/test_*.py",
   },
   {
     name: "Architecture guard",
     tool: "pytest + ast",
     proves: "Django apps only import the apps they're allowed to (layering never drifts).",
-    runs: "make test",
+    runs: "make test · CI on every pull request",
     where: "backend/apps/core/test_architecture.py",
   },
   {
     name: "Static checks",
     tool: "ruff · Oxlint (type-aware) · TypeScript",
     proves: "Formatting, lint rules and types across backend, frontend and step definitions.",
-    runs: "make check",
+    runs: "make check · CI on every pull request",
     where: "pyproject.toml · frontend/vite.config.ts · acceptance/tsconfig.json",
   },
 ];

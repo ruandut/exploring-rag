@@ -37,6 +37,10 @@ the running app (make up / api / worker / web)
 | In progress | yes | Being built; red scenarios show what's left. |
 | Done | yes | Every scenario passes, plus `make test` and `make check`. |
 
+Each spec is built on its own short-lived branch, `spec/NNNN-short-name`, and reaches `main`
+through a pull request (README → CI/CD). CI runs `make test` and `make check`; run `make acceptance`
+yourself before opening it.
+
 Run one spec, even a draft: `cd acceptance && vp run test -- ../specs/0005-agents-and-chat.feature.md`
 (or `pnpm exec cucumber-js ../specs/…`). Watch the browser: `HEADED=1 make acceptance`.
 
