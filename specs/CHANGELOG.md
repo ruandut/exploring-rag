@@ -150,4 +150,8 @@
   `SECURITY_MIDDLEWARE`). New `manage.py check` checks (`foundation.E004`, `E005`, `W006`,
   `W007`); W007 shows only with `DEBUG` off and no `NUM_PROXIES`, which RAG Lab never runs.
   Django 6.1.2 → 6.1.4 came with the lock update.
+- **django-foundation 0.4.1.** No upgrade steps; adds the `foundation.W008` check, which warns
+  when DEBUG is on but cookies are https-only (`debug=DEBUG` not passed). CLAUDE.md now says how
+  to move foundation to a new tag: do each newer version's **Upgrade steps**, oldest first,
+  then `manage.py check`.
 

@@ -17,7 +17,7 @@ proof-of-work captchas, rate limiting and TOTP / WebAuthn second factors work.
 
 ## Scope
 - In:
-  - django-foundation **v0.4.0** (release tarball, `uv add`), which brings hatchet-sdk 2.
+  - django-foundation **v0.4.1** (release tarball, `uv add`), which brings hatchet-sdk 2.
   - `foundation.security`: the ALTCHA proof-of-work captcha on `POST /api/auth/token/` and on
     the Django admin's login; per-IP and per-account rate limits (DRF throttles); the Content
     Security Policy, Permissions-Policy and other security headers on Django's responses; a
@@ -236,4 +236,5 @@ proof-of-work captchas, rate limiting and TOTP / WebAuthn second factors work.
   now takes `debug=DEBUG`; with DEBUG off, cookies are https-only and HSTS is sent unless
   `HTTPS=false`. RAG Lab passes its DEBUG (true in the dev `.env`), so sign-in over plain http
   on :5173 / :8000 is unchanged. `XFrameOptionsMiddleware` is now in `SECURITY_MIDDLEWARE`, so
-  `MIDDLEWARE` no longer lists it a second time.
+  `MIDDLEWARE` no longer lists it a second time. Then **0.4.1** (no upgrade steps): adds the
+  `foundation.W008` check (debug on but cookies https-only, i.e. `debug=DEBUG` forgotten).
