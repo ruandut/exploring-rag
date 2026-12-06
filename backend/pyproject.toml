@@ -40,7 +40,7 @@ lint = ["ruff>=0.17.2"]
 package = false
 
 [tool.uv.sources]
-django-foundation = { url = "https://github.com/ruandut/django-foundation/archive/refs/tags/v0.3.0.tar.gz" }
+django-foundation = { url = "https://github.com/ruandut/django-foundation/archive/refs/tags/v0.3.1.tar.gz" }
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"

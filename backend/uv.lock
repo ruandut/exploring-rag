@@ -661,8 +661,8 @@ wheels = [
 
 [[package]]
 name = "django-foundation"
-version = "0.3.0"
-source = { url = "https://github.com/ruandut/django-foundation/archive/refs/tags/v0.3.0.tar.gz" }
+version = "0.3.1"
+source = { url = "https://github.com/ruandut/django-foundation/archive/refs/tags/v0.3.1.tar.gz" }
 dependencies = [
     { name = "django" },
     { name = "django-allauth", extra = ["mfa"] },
@@ -673,7 +673,7 @@ dependencies = [
     { name = "hatchet-sdk" },
     { name = "psycopg", extra = ["binary"] },
 ]
-sdist = { hash = "sha256:8bb6f3e14103d6bc6851fb3a8df3602f3c32d3aa746985384613cae3a925ce4d" }
+sdist = { hash = "sha256:435a4f688ce48544ea8711aff29915f0e99c2bbef3b21617999c0658ca202fab" }
 
 [package.metadata]
 requires-dist = [
@@ -1774,7 +1774,7 @@ requires-dist = [
     { name = "django", specifier = ">=6.1,<6.2" },
     { name = "django-cors-headers", specifier = ">=4.9.0" },
     { name = "django-environ", specifier = ">=0.14.0" },
-    { name = "django-foundation", url = "https://github.com/ruandut/django-foundation/archive/refs/tags/v0.3.0.tar.gz" },
+    { name = "django-foundation", url = "https://github.com/ruandut/django-foundation/archive/refs/tags/v0.3.1.tar.gz" },
     { name = "djangorestframework", specifier = ">=3.18.3" },
     { name = "djangorestframework-simplejwt", specifier = ">=5.5.1" },
     { name = "google-genai", specifier = ">=2.33.0" },
