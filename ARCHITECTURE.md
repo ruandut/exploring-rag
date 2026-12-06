@@ -179,6 +179,7 @@ specs/NNNN-name.feature.md  ──▶  Cucumber.js  ──▶  acceptance/steps/
 | Unit / integration | pytest, pytest-django, Channels communicator | Services, serializers, permissions, consumer protocol | `make test` |
 | Architecture guard | pytest + `ast` | Django app layering | `make test` |
 | Static | ruff, Oxlint (type-aware), tsc | Style, lint, types | `make check` |
+| CI | GitHub Actions (`.github/workflows/ci.yml`) | `make check` (job `lint`) and `make test` (job `test`, pgvector service) on every pull request and push to `main`; both required to merge | automatic |
 
 - Only specs with Status Approved / In progress / Done run (`acceptance/cucumber.mjs`); strict
   mode fails on undefined steps.
@@ -238,3 +239,4 @@ optional boundary (`metric · aggregate · comparator · value`) holds.
 | 2026-12-06 | Sign-in protection and 2FA from django-foundation, not written here (spec 0015) | The same package guards rent-tracker and Eden Tracker, so a fix there reaches every project. Its cache is a Postgres table, so Redis stays only the Channels layer. `foundation.jobs` replaced the identical client/registry/worker copy in `apps.jobs`; `apps.jobs` keeps RAG Lab's own events and demo tasks. `foundation.backups` is left out until RAG Lab is deployed. |
 | 2026-12-06 | Specs mint tokens instead of signing in, except specs about signing in | A real sign-in costs a 3 s captcha and counts against the 10/min per-IP limit; ~150 scenarios would be slow and throttled. |
 | 2026-12-06 | django-foundation 0.3.0 → hatchet-sdk 2 | The package moved to SDK 2, so RAG Lab did too (one SDK per process). The agent stream stays on `ctx.put_stream` + `runs.aio_subscribe_to_stream`, deprecated in SDK 2 but working; SDK 2's durable topic streams would also replay chunks sent before the browser subscribed, worth a spec of its own. |
+| 2026-12-06 | Trunk-based development: short branches, pull requests into a protected `main`, CI + Dependabot + CodeQL | Same flow as rent-tracker. `main` stays green because CI must pass and the branch be current before a merge. `make acceptance` stays local: it needs the whole app and a browser. No release or image workflow, since RAG Lab isn't deployed. |
