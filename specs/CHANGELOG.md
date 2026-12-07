@@ -159,3 +159,12 @@
   commit whose `backend/pyproject.toml` version is new; `frontend/package.json` must match. Notes
   come from the README's new "Release notes" section via `scripts/release_notes.py`, which
   refuses a version without **Deploy steps**. First release: 0.2.0.
+
+## 2026-12-07
+- **Deployed to the UGREEN NAS** (part of 0.2.0, the first release). A production `Dockerfile`:
+  the SPA built with Vite+, served by Django through WhiteNoise from Daphne (one origin, as with
+  Vite's dev proxy), and the same image runs the Hatchet worker. `release.yml` now pushes it to
+  `ghcr.io/ruandut/exploring-rag` on every green `main` (`main`, `sha-…`; `X.Y.Z` and `latest`
+  on a release). `make compose` writes the NAS's Compose file from `deploy/compose.template.yml`
+  with fresh secrets (kept on rerun); `manage.py bootstrap_admin` creates the first login.
+  CI lints the Dockerfile; Dependabot watches its base images.

@@ -1,0 +1,223 @@
+# Template for scripts/generate_compose.sh (`make compose`), which fills in the placeholders.
+# Paste the generated deploy/rag.compose.yml into your Docker app, not this one.
+# Only `web` publishes a port; Postgres, Redis and Hatchet stay on the project's own network.
+name: rag-lab
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+x-app-env: &app-env
+  DEBUG: "false"
+  DJANGO_SECRET_KEY: "__DJANGO_SECRET_KEY__"
+  DATABASE_URL: postgres://rag:__POSTGRES_PASSWORD__@postgres:5432/rag
+  # Redis is only the Channels layer: workers push live events to the socket's Daphne process.
+  REDIS_URL: redis://redis:6379/0
+  # The LAN address over http and, when there is one, the public hostname over https.
+  # Set by scripts/generate_compose.sh: rerun it rather than editing these.
+  ALLOWED_HOSTS: __ALLOWED_HOSTS__
+  CSRF_TRUSTED_ORIGINS: __CSRF_TRUSTED_ORIGINS__
+  # Encrypts LLM API keys in the database. Lose it or change it and every saved connection's key
+  # is unreadable; regenerating this file keeps it.
+  FIELD_ENCRYPTION_KEY: "__FIELD_ENCRYPTION_KEY__"
+  # Encrypts two-factor sign-in's secrets. Lose it or change it and every authenticator app
+  # stops working; regenerating this file keeps it.
+  MFA_ENCRYPTION_KEY: "__MFA_ENCRYPTION_KEY__"
+  # Signs the sign-in captcha's challenges.
+  ALTCHA_HMAC_KEY: "__ALTCHA_HMAC_KEY__"
+  # With a public hostname: the proxies in front (1 for a Cloudflare Tunnel), so rate limits see
+  # each visitor's own IP, and HTTPS on for secure cookies and HSTS. 0 / false for LAN only.
+  NUM_PROXIES: "__NUM_PROXIES__"
+  HTTPS: "__HTTPS__"
+  # Hatchet, for web (it queues jobs and agent runs) and the worker. The hatchet service mints the
+  # token into the hatchet_token volume, and both read it from there when they start. The token
+  # names Hatchet as localhost, which is only right inside the hatchet container, so these say
+  # where it really is.
+  HATCHET_CLIENT_TLS_STRATEGY: none
+  HATCHET_CLIENT_HOST_PORT: hatchet:7077
+  HATCHET_CLIENT_SERVER_URL: http://hatchet:8888
+
+x-app: &app
+  # Published by .github/workflows/release.yml: `latest` is the newest release.
+  image: ghcr.io/__IMAGE__:latest
+  restart: unless-stopped
+  logging: *default-logging
+  # Lets an LLM connection reach a model server on the NAS itself, such as Ollama, at
+  # http://host.docker.internal:11434/v1.
+  extra_hosts:
+    - host.docker.internal:host-gateway
+
+x-hatchet-db: &hatchet-db postgresql://rag:__POSTGRES_PASSWORD__@postgres:5432/hatchet?sslmode=disable
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.2-pg18
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: "__POSTGRES_PASSWORD__"
+      POSTGRES_DB: rag
+    # Hatchet keeps its state in its own database on this server. This creates it once Postgres
+    # is accepting connections, and is a no-op after that. (In development
+    # infra/postgres/init does it, but a pasted Compose file can't mount files from this repo.)
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        (export PGPASSWORD="$$POSTGRES_PASSWORD";
+        until pg_isready -q -h 127.0.0.1 -U rag -d rag; do sleep 1; done;
+        psql -h 127.0.0.1 -U rag -d rag -tc "SELECT 1 FROM pg_database WHERE datname = 'hatchet'" | grep -q 1 ||
+        psql -h 127.0.0.1 -U rag -d rag -c "CREATE DATABASE hatchet") &
+        exec docker-entrypoint.sh postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      # Healthy means others can connect and Hatchet's database exists. Over TCP on purpose:
+      # during first-time setup Postgres answers on its socket only.
+      test: ["CMD-SHELL", "PGPASSWORD=$$POSTGRES_PASSWORD psql -h 127.0.0.1 -U rag -d hatchet -c 'SELECT 1'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # No volume: the Channels layer only holds messages in flight.
+  redis:
+    image: redis:8.2-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  hatchet:
+    image: ghcr.io/hatchet-dev/hatchet/hatchet-lite:v0.110.5
+    restart: unless-stopped
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: *hatchet-db
+      # hatchet-lite's built-in default tenant.
+      TENANT_ID: 707d0855-80ab-4e1f-a156-f1c4546cbf52
+      RABBITMQ_ENABLED: "false"
+      SERVER_MSGQUEUE_KIND: postgres
+      SERVER_AUTH_COOKIE_DOMAIN: localhost
+      SERVER_AUTH_COOKIE_INSECURE: "t"
+      SERVER_AUTH_SET_EMAIL_VERIFIED: "t"
+      SERVER_GRPC_BIND_ADDRESS: "0.0.0.0"
+      SERVER_GRPC_INSECURE: "t"
+      SERVER_GRPC_PORT: "7077"
+      SERVER_GRPC_BROADCAST_ADDRESS: hatchet:7077
+      SERVER_INTERNAL_CLIENT_INTERNAL_GRPC_BROADCAST_ADDRESS: localhost:7077
+      SERVER_URL: http://localhost:8888
+      SERVER_DEFAULT_ENGINE_VERSION: V1
+    # Mints the API token once, in the background, after Hatchet writes its config. The token
+    # lives in a volume web and the worker read, and healthy means it exists.
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        (test -s /token/client-token && exit 0;
+        until test -s /config/server.yaml; do sleep 2; done;
+        until out=$$(/hatchet-admin token create --config /config --tenant-id $$TENANT_ID); do sleep 3; done;
+        echo "$$out" | tail -1 > /token/client-token) &
+        exec ./entrypoint.sh
+    volumes:
+      - hatchet_config:/config
+      - hatchet_token:/token
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /token/client-token"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+
+  web:
+    <<: *app
+    environment:
+      <<: *app-env
+      # Only used to create the first login; changing them later does nothing.
+      ADMIN_USERNAME: "__ADMIN_USERNAME__"
+      ADMIN_PASSWORD: "__ADMIN_PASSWORD__"
+    # Migrates and creates the first admin on every start; both are no-ops when nothing changed.
+    # Daphne serves HTTP and the /ws/events/ websocket from one process. No --proxy-headers: DRF
+    # reads X-Forwarded-For itself, and only as far as NUM_PROXIES says proxies are in front.
+    command:
+      - sh
+      - -c
+      - >-
+        export HATCHET_CLIENT_TOKEN=$$(cat /token/client-token) &&
+        python manage.py migrate --noinput &&
+        python manage.py bootstrap_admin &&
+        exec daphne --bind 0.0.0.0 --port 8000 config.asgi:application
+    ports:
+      - "__PORT__:8000"
+    # On the tunnel's network too, so it can reach http://rag-lab-web-1:8000. Lines marked
+    # tunnel-only are dropped by scripts/generate_compose.sh when there's no tunnel network.
+    networks:  # tunnel-only
+      - default  # tunnel-only
+      - tunnel  # tunnel-only
+    volumes:
+      - media:/data/media
+      - hatchet_token:/token:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      # Healthy once its token exists, which web reads when it starts.
+      hatchet:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/')
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # Parses, chunks and embeds documents, runs agents and benchmarks. Reads uploads from the same
+  # media volume web writes them to.
+  worker:
+    <<: *app
+    environment: *app-env
+    command:
+      - sh
+      - -c
+      - HATCHET_CLIENT_TOKEN=$$(cat /token/client-token) exec python manage.py hatchet_worker --slots 20
+    volumes:
+      - media:/data/media
+      - hatchet_token:/token:ro
+    depends_on:
+      # After web, so migrations have run.
+      web:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      hatchet:
+        condition: service_healthy
+
+# Named outright so they stay the same whatever the Docker app calls the project. The database
+# keeps the password it was created with, so these must keep matching this file's secrets.
+volumes:
+  postgres_data:
+    name: rag-lab-postgres
+  hatchet_config:
+    name: rag-lab-hatchet-config
+  hatchet_token:
+    name: rag-lab-hatchet-token
+  media:
+    name: rag-lab-media
+
+# A tunnel such as cloudflared, made outside this project, and the Docker network it is on.
+networks:  # tunnel-only
+  tunnel:  # tunnel-only
+    name: __TUNNEL_NETWORK__  # tunnel-only
+    external: true  # tunnel-only

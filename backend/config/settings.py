@@ -65,6 +65,10 @@ MIDDLEWARE = [
     # (foundation; since 0.4.0 the list includes Django's XFrameOptionsMiddleware, so it isn't
     # listed again below). `manage.py check` reports it if one goes missing (foundation.E005).
     *foundation.SECURITY_MIDDLEWARE,
+    # Serves the built SPA and collected static files in the production image (one container,
+    # one origin, no nginx). Below the security headers so its files get them too; a no-op in
+    # dev, where Vite serves the frontend.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -108,6 +112,16 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+# collectstatic writes the admin's and DRF's files here when the Docker image is built.
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# The built frontend, present only in the production image (Dockerfile copies frontend/dist
+# here). WhiteNoise serves its files from the site root; config/urls.py sends every other
+# non-API path to its index.html so client-side routes survive a reload.
+SPA_ROOT = BASE_DIR / "spa"
+SPA_INDEX = SPA_ROOT / "index.html"
+if SPA_INDEX.exists():
+    WHITENOISE_ROOT = SPA_ROOT
 
 # Uploaded documents. Local disk for now; swapping in S3/GCS later is a STORAGES change only.
 # Files are never served directly: the API decides who may read what.
@@ -134,6 +148,9 @@ SIMPLE_JWT = {
 
 # The Vite dev server proxies /api and /ws, so CORS only matters if you hit Django directly.
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:5173"])
+# Origins allowed to POST forms with a session cookie: only the Django admin's login does.
+# Deployed, the generated Compose file lists the LAN and public addresses.
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 
 # --- Realtime --------------------------------------------------------------
 # Redis is used ONLY as the Channels layer: the pipe that lets Hatchet workers (another

@@ -109,6 +109,20 @@ How domain apps plug into the platform without the platform importing them:
 | **hatchet-lite** | Hatchet engine + API + dashboard; uses Postgres as its queue (no RabbitMQ) | 8888 UI, 7077 gRPC |
 | **Ollama** (optional, on the host) | Local models for agents (e.g. `gemma4:e4b`), added as a connection | 11434 |
 
+### Production (the NAS: `Dockerfile`, `deploy/compose.template.yml`)
+One image, `ghcr.io/ruandut/exploring-rag`, built by `release.yml` for linux/amd64 and run as two
+containers next to the same Postgres + pgvector, Redis and hatchet-lite as development. The
+generated Compose file (`make compose` → `deploy/rag.compose.yml`, gitignored, holds the secrets)
+is pasted into the UGOS Docker app. See the README's "Deploying to the NAS".
+
+| Container | Runs | Port |
+|---|---|---|
+| **web** | Daphne `config.asgi:application`: API, `/ws/events/` and the built SPA through WhiteNoise, one origin like Vite's dev proxy; `migrate` + `bootstrap_admin` on start | 8020 on the NAS → 8000 |
+| **worker** | `manage.py hatchet_worker --slots 20` | — |
+| **postgres / redis / hatchet** | As in development; only reachable inside the project's network. hatchet mints the API token into a shared volume, which web and worker read on start | — |
+
+Uploads live in the `rag-lab-media` volume, mounted by web (writes) and worker (parses).
+
 ## Who calls whom
 
 | From → To | How | Why |
@@ -237,9 +251,10 @@ optional boundary (`metric · aggregate · comparator · value`) holds.
 | 2026-10-25 | Embeddings are named indexes (spec 0010); one model per index; chat picks agent + embedding + model | Lets you compare models and chunking on the same documents. Retrieval filters by `embedding_index_id`, so indexes never mix; `provider.embedding_changed` is gone because the model lives inside `rag`; `chat → rag` added. |
 | 2026-10-25 | Native provider adapters behind one neutral interface (spec 0008) | Claude and Gemini through their own SDKs so thinking, refusals and caching work properly; the agent loop, retrieval, judges and indexing stay single, provider-free code paths, and the UI's `agent.*` events don't change per provider. |
 | 2026-10-25 | Deleting a chat cancels its run via `Conversation.active_run_id` + `cancel_background` on the user group | Replies are saved only when the stream ends, so the run had to be recorded to be findable from REST; the relay lives in the socket's process, so the platform group message (not a new event type) reaches it. |
-| 2026-12-06 | Sign-in protection and 2FA from django-foundation, not written here (spec 0015) | The same package guards rent-tracker and Eden Tracker, so a fix there reaches every project. Its cache is a Postgres table, so Redis stays only the Channels layer. `foundation.jobs` replaced the identical client/registry/worker copy in `apps.jobs`; `apps.jobs` keeps RAG Lab's own events and demo tasks. `foundation.backups` is left out until RAG Lab is deployed. |
+| 2026-12-06 | Sign-in protection and 2FA from django-foundation, not written here (spec 0015) | The same package guards rent-tracker and Eden Tracker, so a fix there reaches every project. Its cache is a Postgres table, so Redis stays only the Channels layer. `foundation.jobs` replaced the identical client/registry/worker copy in `apps.jobs`; `apps.jobs` keeps RAG Lab's own events and demo tasks. `foundation.backups` is left out for now (it isn't in the NAS deploy either). |
 | 2026-12-06 | Specs mint tokens instead of signing in, except specs about signing in | A real sign-in costs a 3 s captcha and counts against the 10/min per-IP limit; ~150 scenarios would be slow and throttled. |
 | 2026-12-06 | django-foundation 0.3.0 → hatchet-sdk 2 | The package moved to SDK 2, so RAG Lab did too (one SDK per process). The agent stream stays on `ctx.put_stream` + `runs.aio_subscribe_to_stream`, deprecated in SDK 2 but working; SDK 2's durable topic streams would also replay chunks sent before the browser subscribed, worth a spec of its own. |
 | 2026-12-06 | django-foundation 0.4.0: secure by default, `debug=DEBUG` passed in | With DEBUG off the package turns on https-only cookies and HSTS by itself; passing DEBUG keeps the local http dev setup signing in. A deploy behind a TLS proxy sets `NUM_PROXIES` (0.2.0's deploy steps). |
 | 2026-12-06 | Trunk-based development: short branches, pull requests into a protected `main`, CI + Dependabot + CodeQL | Same flow as rent-tracker. `main` stays green because CI must pass and the branch be current before a merge. `make acceptance` stays local: it needs the whole app and a browser. Releases came later (0.2.0). |
 | 2026-12-06 | Releases: a version bump merged into `main` is tagged `vX.Y.Z` by `release.yml`, first 0.2.0 | Deploys need a fixed thing to take. Same flow as django-foundation: the version in `backend/pyproject.toml` (mirrored in `frontend/package.json`), notes in the README with **Deploy steps** first, a tag only after CI passes on `main`. No image or wheel is built yet: a deploy takes the tag's source. |
+| 2026-12-07 | Deployed to the UGREEN NAS as one GHCR image + a generated Compose file, like rent-tracker and the CV site | The NAS only pulls (`latest` = newest release), so it never needs the source or build tools. One image for web and worker keeps them on the same code. Django serves the SPA through WhiteNoise from Daphne, so the browser still sees one origin (as with Vite's proxy) and no nginx is needed. The Compose file is generated so every deploy gets its own secrets, and regenerating it keeps them (the database and encrypted API keys only open with the originals). `bootstrap_admin` makes the first login, since there's no sign-up page. |
