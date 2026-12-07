@@ -111,11 +111,13 @@ def test_openai_rebuilds_tool_rounds():
 
 
 def test_openai_models_without_tools_raise_tools_unsupported(monkeypatch):
+    import httpx2  # the openai SDK's HTTP client; its errors inspect a real response
     from openai import BadRequestError
 
+    request = httpx2.Request("POST", "http://localhost:11434/v1/chat/completions")
     err = BadRequestError(
         "x",
-        response=SimpleNamespace(status_code=400, headers={}, request=None),
+        response=httpx2.Response(400, request=request),
         body={"error": {"message": "registry.ollama.ai/library/gemma3 does not support tools"}},
     )
     adapter, _ = _openai(monkeypatch, err)

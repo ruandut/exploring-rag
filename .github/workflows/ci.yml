@@ -88,7 +88,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: pgvector/pgvector:0.8.2-pg18 # docker-compose.yml's
+        image: pgvector/pgvector:0.8.7-pg18 # docker-compose.yml's
         env:
           POSTGRES_USER: rag
           POSTGRES_PASSWORD: rag

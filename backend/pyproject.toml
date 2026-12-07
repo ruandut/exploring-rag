@@ -46,6 +46,8 @@ django-foundation = { url = "https://github.com/ruandut/django-foundation/archiv
 DJANGO_SETTINGS_MODULE = "config.settings"
 python_files = ["test_*.py"]
 asyncio_mode = "auto"
+# pytest-asyncio 1.5 warns unless this is explicit; "function" is its long-standing default.
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 line-length = 100
