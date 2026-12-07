@@ -59,3 +59,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+
+  # The production image's base images (Dockerfile). deploy/compose.template.yml pins the same
+  # Postgres, Redis and hatchet-lite as docker-compose.yml: bump it along with those.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

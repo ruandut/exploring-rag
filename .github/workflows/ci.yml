@@ -1,7 +1,7 @@
 name: CI
 
 # Jobs, run side by side: `lint` (ruff, the frontend's lint, formatting and types, and the
-# acceptance step definitions' types: everything `make check` runs) and `test` (pytest against
+# acceptance step definitions' types: everything `make check` runs, plus a Dockerfile lint) and `test` (pytest against
 # Postgres 18 + pgvector: what `make test` runs). Their names are the checks the "Protect main"
 # ruleset requires, so rename them only together with it.
 #
@@ -81,6 +81,11 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: acceptance
         run: pnpm run typecheck
+
+      # Lints the Dockerfile without building it; the Release workflow builds the image on main.
+      - name: Dockerfile check
+        if: ${{ !cancelled() }}
+        run: docker buildx build --check .
 
   test:
     name: test

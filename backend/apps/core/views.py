@@ -1,6 +1,9 @@
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
+from django.conf import settings
 from django.db import connection
+from django.http import FileResponse
+from django.views.decorators.cache import never_cache
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -27,3 +30,13 @@ def health(request):
     except Exception as exc:  # noqa: BLE001
         checks["redis"] = f"error: {exc}"
     return Response(checks)
+
+
+@never_cache
+def spa(request):
+    """The SPA's index.html for any client-side route (production image only).
+
+    never_cache: index.html names the current build's hashed bundles, so a browser must not keep
+    an old copy after an update. The bundles themselves are cached for good by WhiteNoise.
+    """
+    return FileResponse(open(settings.SPA_INDEX, "rb"), content_type="text/html")

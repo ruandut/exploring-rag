@@ -1,0 +1,140 @@
+name: Release
+
+# After CI passes on main: builds the app image (Dockerfile) from that commit and pushes it to
+# GitHub's registry, ghcr.io/<owner>/<repo>, as `main` and `sha-<commit>`.
+#
+# If the version in backend/pyproject.toml has no tag yet, the run is also a release: the image
+# also gets `X.Y.Z`, `X.Y`, `X` and `latest`, and the commit is tagged vX.Y.Z with a GitHub
+# Release. Its notes are the README's "Release notes" section for that version (deploy steps
+# first, via scripts/release_notes.py), then GitHub's list of the pull requests merged since the
+# last release. The NAS runs `latest`, so only releases reach it. A version like 0.3.0rc1 is a
+# pre-release: its image is tagged `0.3.0rc1` only, never `latest`. Same flow as rent-tracker's.
+#
+# "Run workflow" on main retries main's last commit, e.g. after `gh release create` failed. It
+# releases only if that version hasn't been released.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write # create the tag and the release
+  packages: write # push the image
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # By hand, or after a CI run for a push to main that passed: never for pull requests, never
+    # on red. (Not `lint` or `test`: those names are the required checks of "Protect main".)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Only main is released
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          echo "Run this from main: deploys take what it releases." >&2
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+
+      # backend/pyproject.toml holds the version; frontend/package.json must say the same, so a
+      # release never ships a frontend that claims another version.
+      - name: Read the version
+        id: version
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("backend/pyproject.toml", "rb"))["project"]["version"])')
+          frontend=$(python3 -c 'import json; print(json.load(open("frontend/package.json"))["version"])')
+          if [ "$version" != "$frontend" ]; then
+            echo "backend/pyproject.toml says $version but frontend/package.json says $frontend." >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "short=${SHA::7}" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "v$version is already released: publishing the main and sha image tags only."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+          # PEP 440 pre-releases: 1.2.0a1, 1.2.0b2, 1.2.0rc1, 1.2.0.dev1
+          if [[ "$version" =~ (a|b|rc|\.dev)[0-9]+$ ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Fails before tagging when the README has no notes (or no deploy steps) for the version.
+      - name: Release notes
+        if: steps.version.outputs.new == 'true'
+        run: |
+          python3 scripts/release_notes.py "${{ steps.version.outputs.version }}" \
+            "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/notes.md"
+
+      # Registry names must be lowercase, and an owner or repo name might not be.
+      - id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        env:
+          NEW: ${{ steps.version.outputs.new }}
+          FINAL: ${{ steps.version.outputs.new == 'true' && steps.version.outputs.prerelease == 'false' }}
+        with:
+          images: ${{ steps.image.outputs.name }}
+          flavor: latest=false
+          tags: |
+            type=raw,value=main
+            type=raw,value=sha-${{ steps.version.outputs.short }}
+            type=raw,value=${{ steps.version.outputs.version }},enable=${{ env.NEW }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.tag }},enable=${{ env.FINAL }}
+            type=semver,pattern={{major}},value=${{ steps.version.outputs.tag }},enable=${{ env.FINAL }}
+            type=raw,value=latest,enable=${{ env.FINAL }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.revision=${{ env.SHA }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # linux/amd64: the UGREEN NAS is x86-64.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # After the image is pushed, so a release always has its image.
+      - name: Tag and publish the release
+        if: steps.version.outputs.new == 'true'
+        run: |
+          flags=()
+          if [ "${{ steps.version.outputs.prerelease }}" = "true" ]; then flags+=(--prerelease); fi
+          gh release create "${{ steps.version.outputs.tag }}" \
+            --target "$SHA" \
+            --title "${{ steps.version.outputs.tag }}" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --generate-notes \
+            "${flags[@]}"
