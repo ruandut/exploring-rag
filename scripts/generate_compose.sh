@@ -58,6 +58,19 @@ if [[ -n "$POSTGRES_PASSWORD" ]]; then
   echo "Updating your existing Compose file; its secrets stay the same."
 fi
 
+fail() { echo "$1" >&2; exit 1; }
+
+# Without a terminal (a Run button, a pipe), bash shows no prompts and every answer comes back
+# empty, so the script would stop on a blank host with nothing visible having happened. Say why.
+if [[ ! -t 0 && -z "$HOST" && -z "$OLD_HOST" ]]; then
+  msg="make compose asks questions, so it needs a terminal: run it in Terminal.app or the app's
+Terminal panel. Or pass the answers as flags, e.g.
+  ./scripts/generate_compose.sh --host 192.168.1.20 --port 8020 --username admin --public-host none
+(a missing --password generates one)."
+  echo "$msg"
+  fail "No terminal and no --host given."
+fi
+
 ask() { # ask <prompt> <default>: prints the answer, or the default on Enter.
   local answer
   read -r -p "$1${2:+ [$2]}: " answer || true
@@ -97,7 +110,6 @@ if [[ -n "$PUBLIC_HOST" && -z "$TUNNEL_NETWORK" ]]; then
 fi
 [[ -z "$PUBLIC_HOST" || "$TUNNEL_NETWORK" == none ]] && TUNNEL_NETWORK=""
 
-fail() { echo "$1" >&2; exit 1; }
 
 # These all end up unescaped in a URL or YAML file, so keep them to safe characters.
 [[ "$HOST" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] \
