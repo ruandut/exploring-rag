@@ -140,4 +140,14 @@
   Every Hatchet call that changed in SDK 2 was migrated (starting runs, concurrency limits,
   timeouts, events, the stream relay, crons); nothing visible changes, and all 121 scenarios
   pass on it.
+- **django-foundation 0.3.1.** Fixes "That was too quick" on the Django admin's login when you
+  click Log in as soon as the captcha says Verified. Nothing changes in RAG Lab's code; the
+  acceptance test's wait for the old bug is removed.
+- **django-foundation 0.4.0.** Secure by default: with `DEBUG` off the session and CSRF cookies
+  are https-only and browsers get HSTS (`includeSubDomains`) without setting `HTTPS=true`;
+  `HTTPS` now only overrides. `config/settings.py` passes `debug=DEBUG` so the local dev setup
+  (plain http) keeps working, and drops its own `XFrameOptionsMiddleware` (now part of
+  `SECURITY_MIDDLEWARE`). New `manage.py check` checks (`foundation.E004`, `E005`, `W006`,
+  `W007`); W007 shows only with `DEBUG` off and no `NUM_PROXIES`, which RAG Lab never runs.
+  Django 6.1.2 → 6.1.4 came with the lock update.
 

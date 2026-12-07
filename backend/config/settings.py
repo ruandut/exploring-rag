@@ -61,7 +61,9 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
-    # Content-Security-Policy and Permissions-Policy on every Django response (foundation).
+    # Content-Security-Policy, Permissions-Policy and X-Frame-Options on every Django response
+    # (foundation; since 0.4.0 the list includes Django's XFrameOptionsMiddleware, so it isn't
+    # listed again below). `manage.py check` reports it if one goes missing (foundation.E005).
     *foundation.SECURITY_MIDDLEWARE,
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -71,7 +73,6 @@ MIDDLEWARE = [
     # allauth refuses to start without it; it only matters to the Django admin's login.
     *foundation.MFA_MIDDLEWARE,
     "django.contrib.messages.middleware.MessageMiddleware",
-    "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -158,7 +159,11 @@ CHANNEL_LAYERS = {
 # counters and spent captcha challenges), the ALTCHA captcha and the security headers. The
 # captcha's HMAC key is derived from SECRET_KEY unless ALTCHA_HMAC_KEY is set.
 # Everything the SPA loads is same-origin (Vite proxies /api and /ws), so the default policy fits.
-globals().update(foundation.security(env, secret_key=SECRET_KEY))
+# `debug=DEBUG` (foundation 0.4.0): secure by default. With DEBUG off, the session and CSRF
+# cookies are https-only and browsers get HSTS; with DEBUG on (the local dev setup, plain http
+# on :8000 / :5173) they aren't, or the browser would drop the cookies and sign-in would break.
+# HTTPS=true/false in .env overrides it either way.
+globals().update(foundation.security(env, debug=DEBUG, secret_key=SECRET_KEY))
 # Two-factor sign-in: an authenticator app, security keys / passkeys and recovery codes.
 # MFA_ENCRYPTION_KEY (a Fernet key) encrypts their secrets at rest. "RAG Lab" is the name
 # people see in their authenticator app.

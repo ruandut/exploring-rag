@@ -17,7 +17,7 @@ proof-of-work captchas, rate limiting and TOTP / WebAuthn second factors work.
 
 ## Scope
 - In:
-  - django-foundation **v0.3.0** (release tarball, `uv add`), which brings hatchet-sdk 2.
+  - django-foundation **v0.4.0** (release tarball, `uv add`), which brings hatchet-sdk 2.
   - `foundation.security`: the ALTCHA proof-of-work captcha on `POST /api/auth/token/` and on
     the Django admin's login; per-IP and per-account rate limits (DRF throttles); the Content
     Security Policy, Permissions-Policy and other security headers on Django's responses; a
@@ -218,8 +218,10 @@ proof-of-work captchas, rate limiting and TOTP / WebAuthn second factors work.
 - **Found: a django-foundation bug.** On the Django admin's login, the bundled altcha v2 widget
   reads `delay` as a wait before *fetching* the challenge, then solves it in ~2 s, so it shows
   "Verified" before the server's 3 s minimum and a quick click is refused with "That was too
-  quick". `pages/admin-login.ts` waits out the difference; the fix belongs in django-foundation
-  (the SPA's v3 widget uses `minDuration` and isn't affected).
+  quick". `pages/admin-login.ts` waited out the difference until the fix landed upstream
+  (the SPA's v3 widget uses `minDuration` and isn't affected). **Fixed in django-foundation
+  0.3.1** (the admin widget now holds each challenge for the minimum after fetching it); the
+  workaround is gone and AT-0015-17 clicks Log in as soon as the widget says Verified.
 - **Moved to django-foundation 0.3.0 (2026-12-06)**, which requires hatchet-sdk 2 (`>=2.0.2,<3`;
   hatchet-lite v0.110.5 is above its v0.80 minimum). RAG Lab's own Hatchet code moved with it:
   `run_no_wait` / `aio_run_no_wait` → `run` / `aio_run(..., wait_for_result=False)`;
@@ -230,3 +232,8 @@ proof-of-work captchas, rate limiting and TOTP / WebAuthn second factors work.
   `EmptyModel` is gone (the cron task has its own `NoInput`). `ctx.put_stream` and
   `runs.aio_subscribe_to_stream` still work but are deprecated in favour of durable topic
   streams (`hatchet.streams`); moving the agent stream onto those is left for later.
+- **Moved to django-foundation 0.4.0 (2026-12-06)**: secure by default. `foundation.security`
+  now takes `debug=DEBUG`; with DEBUG off, cookies are https-only and HSTS is sent unless
+  `HTTPS=false`. RAG Lab passes its DEBUG (true in the dev `.env`), so sign-in over plain http
+  on :5173 / :8000 is unchanged. `XFrameOptionsMiddleware` is now in `SECURITY_MIDDLEWARE`, so
+  `MIDDLEWARE` no longer lists it a second time.
