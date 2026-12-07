@@ -24,6 +24,10 @@ updates:
       - dependency-name: vite-plus
       - dependency-name: vite
       - dependency-name: "@voidzero-dev/vite-plus-core"
+      # @types/node's major tracks the Node we run (ci.yml's node-version): newer types would let
+      # code use APIs that aren't there. Bump it by hand, together with node-version.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
     groups:
       frontend:
         patterns: ["*"]
@@ -33,6 +37,9 @@ updates:
     directory: /acceptance
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "@types/node" # as in /frontend
+        update-types: [version-update:semver-major]
     groups:
       acceptance:
         patterns: ["*"]
