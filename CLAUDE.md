@@ -41,7 +41,10 @@ specs/                   one executable spec per feature (*.feature.md, Markdown
 acceptance/              Cucumber.js step definitions, page objects, API/socket clients, fake LLM
 .github/                 CI workflow, Dependabot, CODEOWNERS, pull request template (see CI/CD)
 infra/                   docker init scripts
-docker-compose.yml       Postgres+pgvector, Redis, hatchet-lite (infra only)
+docker-compose.yml       Postgres+pgvector, Redis, hatchet-lite (infra only, development)
+Dockerfile               production image: SPA build + Django (web = Daphne, worker = Hatchet worker)
+deploy/compose.template.yml  the NAS's Compose file; `make compose` (scripts/generate_compose.sh)
+                         fills it in as deploy/rag.compose.yml (gitignored: it holds the secrets)
 ```
 
 ## Commands
@@ -53,6 +56,7 @@ make worker        # Hatchet worker
 make web           # Vite+ dev server on :5173
 make test          # backend pytest
 make check         # ruff + vp check
+make compose       # generate the NAS's Compose file (keeps existing secrets)
 ```
 
 Frontend: always `vp` (`vp add <pkg>`, `vp check --fix`, `vp build`). The local binary is
@@ -142,7 +146,13 @@ Rules:
   `setQueryData`, or feed local UI state for ephemeral streams (chat).
 - Tests: see "Testing" below. pytest tests that back a specific acceptance test are named
   `test_at_<spec>_<nn>_<what>`.
-- Ports: Postgres 5432, Redis 6379, Hatchet 8888 (UI) / 7077 (gRPC), API 8000, web 5173.
+- Ports: Postgres 5432, Redis 6379, Hatchet 8888 (UI) / 7077 (gRPC), API 8000, web 5173;
+  deployed on the NAS: 8020 (the `web` container).
+- **Deploying**: the NAS runs `latest` from GHCR via the generated Compose file (README
+  "Deploying to the NAS"). A new setting the app needs in production goes into
+  `deploy/compose.template.yml` (and `scripts/generate_compose.sh` if it's a secret), plus an
+  `### Unreleased` deploy step. A change to the dev images in `docker-compose.yml` goes into the
+  template too, so dev and the NAS stay on the same Postgres, Redis and Hatchet.
 
 ## Testing (Specification by Example — mandatory)
 
@@ -195,9 +205,9 @@ If a spec conflicts with the architecture table above, stop and raise it before 
 ## CI/CD
 
 We use **trunk-based development**: `main` is the only long-lived branch, every change reaches it
-through a short-lived branch and a pull request, and `main` is always green. Nothing is deployed
-or released: RAG Lab runs on a developer's machine. The README's "CI/CD" section is the
-contributor-facing version of this.
+through a short-lived branch and a pull request, and `main` is always green. Merging releases nothing:
+a release is a deliberate version bump (see "Releases" below), and deploys take its `vX.Y.Z`
+tag. The README's "CI/CD" section is the contributor-facing version of this.
 
 ### The flow
 
@@ -215,8 +225,9 @@ contributor-facing version of this.
 
 | What | Where | Runs on | Does |
 |---|---|---|---|
-| CI | `.github/workflows/ci.yml` | every pull request; pushes to `main` | `lint`: ruff check and format (only the `lint` dependency group), the frontend's `vp build` and `vp check`, the acceptance steps' `tsc`, i.e. `make check`. `test`: pytest against a pgvector Postgres 18 service with throwaway secrets and an unsigned placeholder Hatchet token, i.e. `make test`. A newer push to the same ref cancels the older run. |
+| CI | `.github/workflows/ci.yml` | every pull request; pushes to `main` | `lint`: ruff check and format (only the `lint` dependency group), the frontend's `vp build` and `vp check`, the acceptance steps' `tsc`, i.e. `make check`, plus `docker buildx build --check` (a Dockerfile lint). `test`: pytest against a pgvector Postgres 18 service with throwaway secrets and an unsigned placeholder Hatchet token, i.e. `make test`. A newer push to the same ref cancels the older run. |
 | Dependabot | `.github/dependabot.yml` | weekly; security advisories as they land | Pull requests into `main`: grouped minor and patch updates per ecosystem (uv, npm for `frontend/` and `acceptance/`, Actions, Compose images), majors on their own. Vite+ and django-foundation are upgraded by hand. |
+| Release | `.github/workflows/release.yml` | after CI passes on a push to `main`; by hand (Run workflow) | Builds the image (linux/amd64) and pushes it to `ghcr.io/ruandut/exploring-rag` as `main` + `sha-<commit>`. If `backend/pyproject.toml`'s version has no `v` tag yet, also as `X.Y.Z`, `X.Y`, `X`, `latest`, and: checks `frontend/package.json` says the same, takes the README's Release notes for it (`scripts/release_notes.py`, which needs **Deploy steps**), tags the commit and publishes a GitHub Release. Otherwise nothing. |
 | CodeQL | GitHub's default setup (Settings → Code security) | pull requests into `main`; pushes to `main`; weekly | Code scanning. A finding is a review comment on the pull request, and unresolved comments block the merge. |
 
 - **`make acceptance` is not in CI**: it needs the whole app (API, worker, Vite, Hatchet, Redis,
@@ -226,6 +237,16 @@ contributor-facing version of this.
   as a throwaway value too, or CI fails while your local `.env` hides it.
 - **Actions are pinned to commit SHAs**, with the version in a comment (`@<sha> # v7.0.1`).
   Add new ones the same way; Dependabot keeps them current.
+
+### Releases
+
+The version is `backend/pyproject.toml`'s, mirrored in `frontend/package.json`; semver, minor
+for features or anything a deploy must change (pre-1.0, minor = breaking). Release on a
+`release/X.Y.Z` branch: bump both files, `uv lock`, and add `### X.Y.Z` under the README's
+"Release notes" starting with **Deploy steps** (new env vars, migrations needing care, or
+"none"). Merging its pull request releases it. Never move or delete a `v*` tag.
+When a change asks something of a deploy (a new setting, a data migration), write it down as an
+`### Unreleased` deploy step in the same change, so the next release can't forget it.
 
 ### Rules on GitHub
 
@@ -239,6 +260,9 @@ Repository settings that go with it (Settings → General → Pull Requests): me
 (no squash or rebase), **Always suggest updating pull request branches** on (the "Update branch"
 button), **Automatically delete head branches** on, and auto-merge off. Set all of these, and the
 ruleset, in every repository that follows this flow: nothing in the repo enforces them.
+A second ruleset, **Protect release tags** (target: tags `v*`, no bypass), blocks deleting,
+updating and force-pushing them, so a deployed tag can't change under a deploy. It leaves
+creation open: the Release workflow creates the tags.
 
 ### Working rules
 

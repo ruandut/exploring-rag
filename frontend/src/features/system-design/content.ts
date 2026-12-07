@@ -4,7 +4,8 @@
 // MUST update this file in the same change. Bump LAST_UPDATED when you do.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const LAST_UPDATED = "2026-12-06 · CI on pull requests, trunk-based development";
+export const LAST_UPDATED =
+  "2026-12-07 · Deployed to the NAS: one GHCR image, generated Compose file";
 
 /** live = works end-to-end today · demo = wired up with fake data · planned = spec drafted */
 export type Status = "live" | "demo" | "planned";
@@ -22,14 +23,14 @@ export const COMPONENTS: Component[] = [
     name: "Web app",
     tech: "React 19 · Vite+ · TanStack Router · React Query · shadcn · Tailwind v4",
     role: "UI. React Query caches REST data; one websocket per tab receives live events.",
-    runs: "vp dev → localhost:5173 (proxies /api and /ws to Django)",
+    runs: "vp dev → localhost:5173 (proxies /api and /ws to Django). Deployed: built into the image, served by Django (WhiteNoise)",
     status: "live",
   },
   {
     name: "API",
     tech: "Django 6 · DRF · SimpleJWT · django-foundation",
     role: "REST endpoints, auth (JWT access 15 min / refresh 7 days) behind a proof-of-work captcha, rate limits and optional two-factor sign-in, security headers; starts Hatchet runs.",
-    runs: "uv run manage.py runserver → Daphne (ASGI) on :8000",
+    runs: "uv run manage.py runserver → Daphne (ASGI) on :8000. Deployed: the `web` container, Daphne on NAS :8020",
     status: "live",
   },
   {
@@ -57,7 +58,7 @@ export const COMPONENTS: Component[] = [
     name: "Worker",
     tech: "Hatchet Python SDK 2 inside Django (management command)",
     role: "Executes tasks: indexing, agent runs, cron jobs. Can use the Django ORM.",
-    runs: "uv run manage.py hatchet_worker (from django-foundation's foundation.jobs)",
+    runs: "uv run manage.py hatchet_worker (from django-foundation's foundation.jobs). Deployed: the `worker` container, same image as web",
     status: "live",
   },
   {
