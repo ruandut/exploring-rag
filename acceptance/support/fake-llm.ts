@@ -62,8 +62,12 @@ export function dimensionsOf(model: string): number {
 }
 
 function embed(text: string, dims = FAKE_EMBEDDING_DIMENSIONS): number[] {
-  const size = Math.min(Math.max(dims, FAKE_EMBEDDING_DIMENSIONS), MAX_EMBEDDING_DIMENSIONS);
-  const v = new Array(size).fill(0);
+  // An explicit bounds check rather than Math.min: CodeQL's resource-exhaustion query only
+  // treats a comparison as a guard, so a clamp alone still reads as "user-controlled length".
+  if (!(dims <= MAX_EMBEDDING_DIMENSIONS)) {
+    throw new RangeError(`at most ${MAX_EMBEDDING_DIMENSIONS} embedding dimensions`);
+  }
+  const v = new Array(Math.max(dims, FAKE_EMBEDDING_DIMENSIONS)).fill(0);
   for (const word of text.toLowerCase().match(/[a-z]+/g) ?? []) {
     const dim = TOPIC_OF.get(word);
     if (dim !== undefined) v[dim] += 1;
