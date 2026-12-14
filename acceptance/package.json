@@ -19,7 +19,7 @@
     "@cucumber/cucumber": "13.3.0",
     "@types/node": "^24.19.5",
     "@types/ws": "^8.18.2",
-    "playwright": "1.65.2",
+    "playwright": "1.66.0",
     "typescript": "7.0.2",
     "ws": "^8.23.2"
   }
