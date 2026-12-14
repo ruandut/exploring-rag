@@ -24,6 +24,10 @@ updates:
       - dependency-name: vite-plus
       - dependency-name: vite
       - dependency-name: "@voidzero-dev/vite-plus-core"
+      # @types/node's major tracks the Node we run (ci.yml's node-version): newer types would let
+      # code use APIs that aren't there. Bump it by hand, together with node-version.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
     groups:
       frontend:
         patterns: ["*"]
@@ -33,6 +37,9 @@ updates:
     directory: /acceptance
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "@types/node" # as in /frontend
+        update-types: [version-update:semver-major]
     groups:
       acceptance:
         patterns: ["*"]
@@ -49,6 +56,13 @@ updates:
   # Postgres+pgvector, Redis and hatchet-lite. hatchet-lite must stay compatible with hatchet-sdk
   # (backend/pyproject.toml): check the worker still connects before merging its bump.
   - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+
+  # The production image's base images (Dockerfile). deploy/compose.template.yml pins the same
+  # Postgres, Redis and hatchet-lite as docker-compose.yml: bump it along with those.
+  - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly

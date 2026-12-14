@@ -2,7 +2,10 @@
 VP := $(shell command -v vp 2>/dev/null || echo $(CURDIR)/frontend/node_modules/.bin/vp)
 HATCHET_TENANT := 707d0855-80ab-4e1f-a156-f1c4546cbf52
 
-.PHONY: up down setup hatchet-token migrate superuser api worker web test acceptance check testdata
+.PHONY: compose up down setup hatchet-token migrate superuser api worker web test acceptance check testdata
+
+compose:       ## Generate the Compose file to paste into the NAS's Docker app (asks for its IP etc.)
+	./scripts/generate_compose.sh
 
 up:            ## Start Postgres, Redis and Hatchet
 	docker compose up -d

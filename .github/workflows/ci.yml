@@ -1,7 +1,7 @@
 name: CI
 
 # Jobs, run side by side: `lint` (ruff, the frontend's lint, formatting and types, and the
-# acceptance step definitions' types: everything `make check` runs) and `test` (pytest against
+# acceptance step definitions' types: everything `make check` runs, plus a Dockerfile lint) and `test` (pytest against
 # Postgres 18 + pgvector: what `make test` runs). Their names are the checks the "Protect main"
 # ruleset requires, so rename them only together with it.
 #
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: ${{ !cancelled() }}
         with:
-          node-version: 22
+          node-version: 26
           cache: pnpm
           cache-dependency-path: |
             frontend/pnpm-lock.yaml
@@ -82,13 +82,18 @@ jobs:
         working-directory: acceptance
         run: pnpm run typecheck
 
+      # Lints the Dockerfile without building it; the Release workflow builds the image on main.
+      - name: Dockerfile check
+        if: ${{ !cancelled() }}
+        run: docker buildx build --check .
+
   test:
     name: test
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
       postgres:
-        image: pgvector/pgvector:0.8.2-pg18 # docker-compose.yml's
+        image: pgvector/pgvector:1.0.0-pg18-bookworm # docker-compose.yml's
         env:
           POSTGRES_USER: rag
           POSTGRES_PASSWORD: rag

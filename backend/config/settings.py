@@ -61,8 +61,14 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
-    # Content-Security-Policy and Permissions-Policy on every Django response (foundation).
+    # Content-Security-Policy, Permissions-Policy and X-Frame-Options on every Django response
+    # (foundation; since 0.4.0 the list includes Django's XFrameOptionsMiddleware, so it isn't
+    # listed again below). `manage.py check` reports it if one goes missing (foundation.E005).
     *foundation.SECURITY_MIDDLEWARE,
+    # Serves the built SPA and collected static files in the production image (one container,
+    # one origin, no nginx). Below the security headers so its files get them too; a no-op in
+    # dev, where Vite serves the frontend.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -71,7 +77,6 @@ MIDDLEWARE = [
     # allauth refuses to start without it; it only matters to the Django admin's login.
     *foundation.MFA_MIDDLEWARE,
     "django.contrib.messages.middleware.MessageMiddleware",
-    "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -107,6 +112,16 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = "static/"
+# collectstatic writes the admin's and DRF's files here when the Docker image is built.
+STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# The built frontend, present only in the production image (Dockerfile copies frontend/dist
+# here). WhiteNoise serves its files from the site root; config/urls.py sends every other
+# non-API path to its index.html so client-side routes survive a reload.
+SPA_ROOT = BASE_DIR / "spa"
+SPA_INDEX = SPA_ROOT / "index.html"
+if SPA_INDEX.exists():
+    WHITENOISE_ROOT = SPA_ROOT
 
 # Uploaded documents. Local disk for now; swapping in S3/GCS later is a STORAGES change only.
 # Files are never served directly: the API decides who may read what.
@@ -133,6 +148,9 @@ SIMPLE_JWT = {
 
 # The Vite dev server proxies /api and /ws, so CORS only matters if you hit Django directly.
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:5173"])
+# Origins allowed to POST forms with a session cookie: only the Django admin's login does.
+# Deployed, the generated Compose file lists the LAN and public addresses.
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 
 # --- Realtime --------------------------------------------------------------
 # Redis is used ONLY as the Channels layer: the pipe that lets Hatchet workers (another
@@ -158,7 +176,11 @@ CHANNEL_LAYERS = {
 # counters and spent captcha challenges), the ALTCHA captcha and the security headers. The
 # captcha's HMAC key is derived from SECRET_KEY unless ALTCHA_HMAC_KEY is set.
 # Everything the SPA loads is same-origin (Vite proxies /api and /ws), so the default policy fits.
-globals().update(foundation.security(env, secret_key=SECRET_KEY))
+# `debug=DEBUG` (foundation 0.4.0): secure by default. With DEBUG off, the session and CSRF
+# cookies are https-only and browsers get HSTS; with DEBUG on (the local dev setup, plain http
+# on :8000 / :5173) they aren't, or the browser would drop the cookies and sign-in would break.
+# HTTPS=true/false in .env overrides it either way.
+globals().update(foundation.security(env, debug=DEBUG, secret_key=SECRET_KEY))
 # Two-factor sign-in: an authenticator app, security keys / passkeys and recovery codes.
 # MFA_ENCRYPTION_KEY (a Fernet key) encrypts their secrets at rest. "RAG Lab" is the name
 # people see in their authenticator app.
