@@ -55,7 +55,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: ${{ !cancelled() }}
         with:
-          node-version: 22
+          node-version: 26
           cache: pnpm
           cache-dependency-path: |
             frontend/pnpm-lock.yaml
@@ -93,7 +93,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: pgvector/pgvector:0.8.7-pg18 # docker-compose.yml's
+        image: pgvector/pgvector:1.0.0-pg18-bookworm # docker-compose.yml's
         env:
           POSTGRES_USER: rag
           POSTGRES_PASSWORD: rag

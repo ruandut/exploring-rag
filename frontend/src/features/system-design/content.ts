@@ -4,8 +4,7 @@
 // MUST update this file in the same change. Bump LAST_UPDATED when you do.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const LAST_UPDATED =
-  "2026-12-07 · Deployed to the NAS: one GHCR image, generated Compose file";
+export const LAST_UPDATED = "2026-12-14 · Dependency updates: pgvector 1.0, Hatchet v0.124.6";
 
 /** live = works end-to-end today · demo = wired up with fake data · planned = spec drafted */
 export type Status = "live" | "demo" | "planned";
@@ -63,7 +62,7 @@ export const COMPONENTS: Component[] = [
   },
   {
     name: "Database + vector store",
-    tech: "Postgres 18 · pgvector 0.8",
+    tech: "Postgres 18 · pgvector 1.0",
     role: "App data, document chunks and their embeddings (HNSW index). Hatchet uses its own DB here too.",
     runs: "docker compose → :5432 (databases: rag, hatchet)",
     status: "live",
