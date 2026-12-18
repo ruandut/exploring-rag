@@ -80,11 +80,17 @@ def ollama_root(base_url: str) -> str:
     return url[: -len("/v1")] if url.endswith("/v1") else url
 
 
+def _is_host(host: str, domain: str) -> bool:
+    """host is domain or one of its subdomains. A bare endswith() would also accept
+    "notopenai.com", a host anyone can register."""
+    return host == domain or host.endswith("." + domain)
+
+
 def endpoint_type(base_url: str, api_key: str) -> str:
     host = urlparse(base_url).hostname or ""
-    if host.endswith("openrouter.ai"):
+    if _is_host(host, "openrouter.ai"):
         return "openrouter"
-    if host.endswith("openai.com"):
+    if _is_host(host, "openai.com"):
         return "openai"
     try:
         if "version" in _json(f"{ollama_root(base_url)}/api/version"):
