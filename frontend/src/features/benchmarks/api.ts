@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useSocketEvents } from "@/hooks/use-socket";
-import { api, ApiError } from "@/lib/api";
-import { getAccessToken } from "@/lib/auth";
+import { api, ApiError, apiFetch } from "@/lib/api";
 
 // --- suites (apps.evals) -----------------------------------------------------------------
 
@@ -106,9 +105,7 @@ export function useImportCases(suiteId: number) {
 
 /** Download the suite's cases as a .jsonl file. */
 export async function exportCases(suite: { id: number; name: string }) {
-  const res = await fetch(`/api/evals/suites/${suite.id}/export/`, {
-    headers: { Authorization: `Bearer ${getAccessToken()}` },
-  });
+  const res = await apiFetch(`/api/evals/suites/${suite.id}/export/`);
   if (!res.ok) throw new ApiError(res.status, null);
   const url = URL.createObjectURL(await res.blob());
   const link = document.createElement("a");

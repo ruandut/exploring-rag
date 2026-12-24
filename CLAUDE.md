@@ -37,7 +37,8 @@ frontend/                React app (Vite+)
   src/features/<area>/   feature code (chat, system-design, …)
   src/lib/               api.ts (fetch + JWT refresh), auth.ts, socket.ts (event contract types)
   src/features/system-design/content.ts   ← System Design page content (keep in sync!)
-specs/                   one executable spec per feature (*.feature.md, Markdown with Gherkin)
+docs/                    README (how specs work + index), CHANGELOG, _TEMPLATE
+  specs/                 one executable spec per change or feature (*.feature.md, Markdown with Gherkin)
 acceptance/              Cucumber.js step definitions, page objects, API/socket clients, fake LLM
 .github/                 CI workflow, Dependabot, CODEOWNERS, pull request template (see CI/CD)
 infra/                   docker init scripts
@@ -105,7 +106,7 @@ Rules:
   Inputs are Pydantic models with IDs only (JSON-serialisable). Enqueue from views inside
   `transaction.on_commit(...)` once a task depends on rows written in the same request.
   Declare retries / concurrency / rate limits on the task, not in callers.
-  hatchet-sdk 2 (via django-foundation 0.4.x): start a run without waiting with
+  hatchet-sdk 2 (via django-foundation): start a run without waiting with
   `task.run(input, wait_for_result=False)` / `await task.aio_run(…, wait_for_result=False)`;
   limits are `ConcurrencyStrategy(expression=…, max_runs=…, strategy="GROUP_ROUND_ROBIN")`,
   timeouts are `timedelta`s, a user error raises `NonRetryableError`.
@@ -140,8 +141,12 @@ Rules:
   `cancelled` when the owner stopped the run).
   Citations in answers are `[document#chunk]`.
   Planned (0006): `eval.progress|eval.case_result|eval.completed`.
-- **Auth**: REST uses `Authorization: Bearer`. Websocket auth is the first message
-  `{type:"auth", token}` — never put tokens in URLs.
+- **Auth** (0017): the refresh token is only in foundation's `HttpOnly` cookie and the access token
+  only in memory (`frontend/src/lib/auth.ts`); never put either in web storage or a URL. REST uses
+  `Authorization: Bearer`. Only `token/refresh/` and `token/logout/` read the cookie, and need
+  `X-Requested-With` and our own `Origin`. Only a 401 from a refresh means signed out.
+- **Websocket auth** is the first message `{type:"auth", token}`. The server closes the socket
+  (4401) when that token expires; sending `auth` again with a fresh token keeps it open.
 - **React Query** owns server state; websocket events update it via `invalidateQueries` /
   `setQueryData`, or feed local UI state for ephemeral streams (chat).
 - Tests: see "Testing" below. pytest tests that back a specific acceptance test are named
@@ -156,7 +161,7 @@ Rules:
 
 ## Testing (Specification by Example — mandatory)
 
-Specs are executable. `specs/NNNN-name.feature.md` is Markdown with Gherkin: prose for humans,
+Specs are executable. `docs/specs/NNNN-name.feature.md` is Markdown with Gherkin: prose for humans,
 then `# Feature:` with `## Scenario: AT-NNNN-nn — …` and `* Given / When / Then` bullets that
 Cucumber.js runs against the live app (`make acceptance`).
 
@@ -179,14 +184,30 @@ Rules:
 - Each scenario gets a fresh user, browser context and sockets — no shared state.
 - Drafts aren't run by default (cucumber.mjs filters by Status); Approved specs are, and stay
   red until built.
-- When a scenario turns out ambiguous while implementing, fix the wording in the spec (and tell
-  the user) rather than bending the step definition.
+- When a scenario turns out ambiguous while implementing, propose better wording to the
+  user rather than bending the step definition.
 
 ## Spec-driven workflow
 
-Specs live in `specs/` (see `specs/README.md`). The user writes or edits a spec; we implement it.
+Every change or feature is one spec in `docs/specs/`, copied from `docs/_TEMPLATE.md` (see
+`docs/README.md`): **What**, **Why**, **Spec** (scope, decisions, design, API contract, tasks),
+**What done looks like**, then the acceptance tests under `# Feature:`. The user writes or edits a
+spec, or the `planner` agent drafts one; we implement it. Specs 0001–0016 predate this layout.
 
-**Definition of done for a spec** — all of these, in the same change:
+**From spec to merge**, with the agents in `.claude/agents/`:
+1. `planner` drafts the spec. The user reviews it and sets it to `Approved`; nobody else does.
+2. Write the acceptance tests and **see them fail** because the feature is missing. A test never
+   seen failing proves nothing when it passes.
+3. Build until they pass. `builder` does steps 2 and 3 for most features; a big one can be split
+   into `acceptance`, then `backend` and `frontend`.
+4. `reviewer` checks the result against the spec, in a fresh context.
+
+Once a spec is approved, its scenarios and "What done looks like" change only with the user's OK.
+A hook (`.claude/hooks/protect_specs.py`, set up in `.claude/settings.json`) asks the user in the
+main session and refuses subagents, which report the problem instead.
+
+**Definition of done for a spec** — everything under its "What done looks like", plus all of
+these, in the same change:
 1. Every scenario in the spec passes (`make acceptance`), and `make test` + `make check` pass.
    Step definitions and page objects added for new wording.
 2. Spec status → `Done`, "Implementation notes" filled in.
@@ -194,7 +215,7 @@ Specs live in `specs/` (see `specs/README.md`). The user writes or edits a spec;
    (component / app / RAG step statuses, flows, `LAST_UPDATED`) and the diagram in
    `architecture-diagram.tsx` if boxes/arrows changed. The spec list updates itself.
 4. **ARCHITECTURE.md** updated if any technology, component, data flow or port changed.
-5. `specs/CHANGELOG.md` gets an entry; `specs/README.md` index updated.
+5. `docs/CHANGELOG.md` gets an entry; `docs/README.md` index updated.
 6. **Commit to memory**: update the Claude memory file for this project with what changed and
    any decision made (and why), so future sessions keep the same architecture.
 7. Offer a git commit on the spec's branch (`spec <id>: <title>`), then a pull request into

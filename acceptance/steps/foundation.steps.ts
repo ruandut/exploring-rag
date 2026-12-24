@@ -1,4 +1,4 @@
-// Steps for specs/0001-foundation.feature.md
+// Steps for docs/specs/0001-foundation.feature.md
 import assert from "node:assert/strict";
 
 import { type DataTable, Given, Then, When } from "@cucumber/cucumber";
@@ -53,9 +53,7 @@ Then(
 );
 
 When("I exchange my refresh token", async function (this: AppWorld) {
-  this.lastApiResponse = await this.api.post("/api/auth/token/refresh/", {
-    refresh: this.api.refreshToken,
-  });
+  this.lastApiResponse = await this.api.refresh();
 });
 
 Then(

@@ -1,4 +1,4 @@
-// Steps for specs/0008-anthropic-and-google.feature.md — Claude and Gemini through their own
+// Steps for docs/specs/0008-anthropic-and-google.feature.md — Claude and Gemini through their own
 // APIs, against the fake server's Anthropic and Gemini dialects (no real provider is called).
 import assert from "node:assert/strict";
 

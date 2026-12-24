@@ -1,4 +1,4 @@
-// Steps for specs/0006-benchmarks.feature.md
+// Steps for docs/specs/0006-benchmarks.feature.md
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -406,7 +406,7 @@ Then("the judge's requests went to {string}", async function (this: AppWorld, mo
   );
 });
 
-// --- timings (specs/0011-benchmark-timings.feature.md) --------------------------------------
+// --- timings (docs/specs/0011-benchmark-timings.feature.md) --------------------------------------
 
 const SECONDS = /^\d+\.\d\d s$/;
 
@@ -558,7 +558,7 @@ Then("{string} is listed above {string}", async function (this: AppWorld, above:
   assert.ok(at(above) >= 0 && at(above) < at(below), `Order: ${names.join(", ")}`);
 });
 
-// --- stopping a run (specs/0012-stop-a-benchmark-run.feature.md) -----------------------------
+// --- stopping a run (docs/specs/0012-stop-a-benchmark-run.feature.md) -----------------------------
 
 Given("my provider answers very slowly", function (this: AppWorld) {
   this.fakeLlm.stuck = true;
@@ -653,7 +653,7 @@ Then("I can't stop it", async function (this: AppWorld) {
   assert.equal((await this.otherApi.post(`/api/benchmarks/runs/${this.runId}/cancel/`, {})).status, 202);
 });
 
-// --- deleting a suite (specs/0014-delete-a-suite.feature.md) ---------------------------------
+// --- deleting a suite (docs/specs/0014-delete-a-suite.feature.md) ---------------------------------
 
 When("I delete the suite {string}", async function (this: AppWorld, name: string) {
   await new BenchmarksPage(this.page).startDeletingSuite(await ensureSuite(this, name));

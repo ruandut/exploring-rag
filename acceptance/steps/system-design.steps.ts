@@ -1,4 +1,4 @@
-// Steps for specs/0002-system-design-page.feature.md
+// Steps for docs/specs/0002-system-design-page.feature.md
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 
@@ -59,9 +59,9 @@ Then(
   async function (this: AppWorld) {
     const list = this.page.getByRole("list", { name: "Specs" });
     await list.waitFor();
-    const specs = readdirSync(`${REPO}specs`).filter((f) => /^\d{4}-.*\.md$/.test(f));
+    const specs = readdirSync(`${REPO}docs/specs`).filter((f) => /^\d{4}-.*\.md$/.test(f));
     for (const file of specs) {
-      const text = readFileSync(`${REPO}specs/${file}`, "utf8");
+      const text = readFileSync(`${REPO}docs/specs/${file}`, "utf8");
       const status = text.match(/^- \*\*Status:\*\*\s*([A-Za-z ]+?)\s*(?:←|$)/m)?.[1];
       assert.ok(status, `${file} has no Status line`);
       const item = list.getByRole("listitem").filter({ hasText: file.slice(0, 4) });

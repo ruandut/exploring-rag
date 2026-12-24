@@ -50,11 +50,58 @@ export function resetRateLimits(): void {
   runDjango("from django.core.cache import cache\ncache.clear()");
 }
 
+/** The refresh token's cookie (foundation.tokens(), spec 0017). */
+export const REFRESH_COOKIE = { name: "refresh_token", path: "/api/auth/token/" };
+
 export type ApiResponse = { status: number; body: any; text: string };
+
+async function readResponse(res: Response): Promise<ApiResponse> {
+  const text = await res.text();
+  let body: unknown = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = null;
+  }
+  return { status: res.status, body, text };
+}
 
 export class ApiClient {
   accessToken: string | null = null;
   refreshToken: string | null = null;
+
+  /** Like a browser's cookie jar, for the one cookie the API sets: keep it, or forget it. */
+  private keepCookie(res: Response): void {
+    for (const cookie of res.headers.getSetCookie()) {
+      const [pair] = cookie.split(";");
+      const [name, value] = pair.split("=");
+      if (name === REFRESH_COOKIE.name) this.refreshToken = value.replaceAll('"', "") || null;
+    }
+  }
+
+  /**
+   * POST to one of the two routes that read the refresh token's cookie. They also want the app's
+   * header and, when an Origin is sent, one they trust; the options leave these out or fake them.
+   */
+  private async withCookie(
+    path: string,
+    { appHeader = true, origin }: { appHeader?: boolean; origin?: string } = {},
+  ): Promise<ApiResponse> {
+    const res = await fetch(new URL(path, APP_URL), {
+      method: "POST",
+      headers: {
+        ...(this.refreshToken ? { Cookie: `${REFRESH_COOKIE.name}=${this.refreshToken}` } : {}),
+        ...(appHeader ? { "X-Requested-With": "XMLHttpRequest" } : {}),
+        ...(origin ? { Origin: origin } : {}),
+      },
+    });
+    this.keepCookie(res);
+    return readResponse(res);
+  }
+
+  refresh = (options?: { appHeader?: boolean; origin?: string }) =>
+    this.withCookie("/api/auth/token/refresh/", options);
+  signOut = () => this.withCookie("/api/auth/token/logout/");
 
   /** Be this user: the tokens create_test_user minted, no sign-in request. */
   async login(user: TestUser): Promise<void> {
@@ -82,14 +129,8 @@ export class ApiClient {
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const text = await res.text();
-    let parsed: unknown = null;
-    try {
-      parsed = text ? JSON.parse(text) : null;
-    } catch {
-      parsed = null;
-    }
-    return { status: res.status, body: parsed, text };
+    this.keepCookie(res);
+    return readResponse(res);
   }
 
   /** Multipart upload of files from acceptance/fixtures. */

@@ -87,7 +87,7 @@ def test_at_0015_01_signing_in_needs_a_solved_captcha(user, later):
     assert sign_in(solve(), password="wrong").status_code == 401
     res = sign_in(solve())
     assert res.status_code == 200, res.json()
-    assert {"access", "refresh"} <= res.json().keys()
+    assert res.json().keys() == {"access"}
 
 
 def test_at_0015_02_a_captcha_works_once(user, later):

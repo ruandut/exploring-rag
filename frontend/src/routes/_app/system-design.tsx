@@ -269,15 +269,15 @@ function SystemDesignPage() {
             <CardHeader>
               <CardTitle>Specs are the tests</CardTitle>
               <CardDescription>
-                Specification by Example / BDD: each spec in <code>specs/</code> is a Markdown file
-                that people read and Cucumber executes. The documentation can&apos;t drift from the
-                app, because if it does, the build goes red.
+                Specification by Example / BDD: each spec in <code>docs/specs/</code> is a Markdown
+                file that people read and Cucumber executes. The documentation can&apos;t drift from
+                the app, because if it does, the build goes red.
               </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="flex flex-wrap items-center gap-2 text-sm" aria-label="Test pipeline">
                 {[
-                  "specs/*.feature.md",
+                  "docs/specs/*.feature.md",
                   "Cucumber.js",
                   "Step definitions",
                   "Page objects · ApiClient · SocketClient",
@@ -370,7 +370,7 @@ function SystemDesignPage() {
             <CardHeader>
               <CardTitle>Specs</CardTitle>
               <CardDescription>
-                Read from the specs/ folder at build time. Executable specs run with{" "}
+                Read from the docs/specs/ folder at build time. Executable specs run with{" "}
                 <code>make acceptance</code>.
               </CardDescription>
             </CardHeader>

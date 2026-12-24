@@ -1,7 +1,9 @@
 // One websocket per tab to /ws/events/. Server-pushed events fan out to subscribers.
+// The first message is {type: "auth", token}, and the socket lasts as long as that token: the server
+// closes it (4401) when the token expires, unless the same message brings a fresh one (spec 0017).
 // The event contract mirrors CLAUDE.md "Websocket event contract" — keep them in sync.
 
-import { getAccessToken, refreshAccessToken } from "./auth";
+import { getAccessToken, onNewToken, refreshAccessToken } from "./auth";
 
 export type RetrievedChunk = { document: string; chunk: number; score: number; text: string };
 
@@ -95,6 +97,19 @@ class EventSocket {
   private refreshedForThisAttempt = false;
   status: SocketStatus = "idle";
 
+  constructor() {
+    // Renew on the same socket, so an answer that's streaming isn't cut off.
+    onNewToken((token) => {
+      if (this.status === "open") this.authenticate(token);
+    });
+  }
+
+  private authenticate(token: string | null) {
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify({ type: "auth", token }));
+    }
+  }
+
   start() {
     if (!this.stopped) return;
     this.stopped = false;
@@ -142,7 +157,7 @@ class EventSocket {
 
     // Browsers can't set an Authorization header on websockets, so the JWT goes in the
     // first message (never the URL, which ends up in logs).
-    ws.onopen = () => ws.send(JSON.stringify({ type: "auth", token: getAccessToken() }));
+    ws.onopen = () => this.authenticate(getAccessToken());
 
     ws.onmessage = (msg) => {
       const event = JSON.parse(msg.data as string) as ServerEvent;
@@ -161,8 +176,16 @@ class EventSocket {
       // Expired access token: refresh once, then reconnect immediately.
       if (e.code === CLOSE_UNAUTHENTICATED && !this.refreshedForThisAttempt) {
         this.refreshedForThisAttempt = true;
-        if (await refreshAccessToken()) return this.open();
-        return;
+        try {
+          const fresh = await refreshAccessToken();
+          // Without one the session is over, and the layout goes to the sign-in page.
+          if (fresh && !this.stopped && this.ws === ws) this.open();
+          return;
+        } catch {
+          // Couldn't find out (no connection): refresh again after the usual delay.
+          this.refreshedForThisAttempt = false;
+          if (this.stopped || this.ws !== ws) return;
+        }
       }
       const delay = Math.min(1000 * 2 ** this.retry++, 15000);
       setTimeout(() => !this.stopped && this.open(), delay);

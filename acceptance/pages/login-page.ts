@@ -2,7 +2,7 @@
 // Prefer accessible locators (getByRole / getByLabel) — they double as an a11y check.
 import type { Page } from "playwright";
 
-import type { TestUser } from "../support/app.ts";
+import { REFRESH_COOKIE, type TestUser } from "../support/app.ts";
 import { APP_URL } from "../support/env.ts";
 
 export class LoginPage {
@@ -42,18 +42,22 @@ export class LoginPage {
   }
 
   /**
-   * Be signed in without the form: store the user's tokens the way the app does (lib/auth.ts).
-   * Scenarios about signing in use `signIn`; the rest skip the captcha's wait and the per-IP
-   * sign-in limit this way (spec 0015). A static file gives the origin without loading the app.
+   * Be signed in without the form: put the user's refresh token in the browser's cookie jar, as
+   * the API's Set-Cookie would. Scenarios about signing in use `signIn`; the rest skip the
+   * captcha's wait and the per-IP sign-in limit this way (spec 0015).
    */
   async useTokens(user: TestUser): Promise<void> {
-    await this.page.goto(`${APP_URL}/favicon.svg`);
-    await this.page.evaluate(({ access, refresh }) => {
-      localStorage.setItem("rag.access", access);
-      localStorage.setItem("rag.refresh", refresh);
-    }, user.tokens);
+    await this.page.context().addCookies([
+      {
+        ...REFRESH_COOKIE,
+        value: user.tokens.refresh,
+        domain: new URL(APP_URL).hostname,
+        httpOnly: true,
+        sameSite: "Strict",
+      },
+    ]);
     await this.page.goto(`${APP_URL}/chat`);
-    await this.page.waitForURL("**/chat");
+    await this.page.getByRole("heading", { level: 1, name: "Chat" }).waitFor();
   }
 
   get codeInput() {

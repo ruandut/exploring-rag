@@ -9,11 +9,15 @@ export class SocketClient {
   ws: WebSocket;
   events: Received[] = [];
   closeCode: number | null = null;
+  closedAt: number | null = null;
 
   private constructor(ws: WebSocket) {
     this.ws = ws;
     ws.on("message", (data) => this.events.push(JSON.parse(String(data))));
-    ws.on("close", (code) => (this.closeCode = code));
+    ws.on("close", (code) => {
+      this.closeCode = code;
+      this.closedAt = Date.now();
+    });
   }
 
   static async open(): Promise<SocketClient> {

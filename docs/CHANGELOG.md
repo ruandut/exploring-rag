@@ -168,3 +168,21 @@
   on a release). `make compose` writes the NAS's Compose file from `deploy/compose.template.yml`
   with fresh secrets (kept on rerun); `manage.py bootstrap_admin` creates the first login.
   CI lints the Dockerfile; Dependabot watches its base images.
+
+## 2026-12-13
+- **Specs moved to `docs/specs/`** (your call; they were in `specs/`), with the README, changelog
+  and template in `docs/`. Same files, same numbering. Everything that reads them moved along:
+  the Cucumber config, the System Design page's spec list, Vite's file watcher and the Dockerfile.
+- **New spec template.** Every change or feature is one spec: What, Why, Spec, What done looks
+  like, then the acceptance tests. Specs 0001–0016 keep their original headings.
+- **Agents work from the spec** (`.claude/agents/`): `planner` drafts it, `builder` (or
+  `acceptance`, `backend` and `frontend`) sees the acceptance tests fail before building, and
+  `reviewer` checks each scenario. A Claude Code hook protects the scenarios of approved specs.
+
+## 2026-12-24
+- **0017 Sign-in tokens in an HttpOnly cookie** (built; Done once checked on the deployed https
+  address). django-foundation 0.4.1 → 0.7.1. The refresh token moved from `localStorage` to an
+  `HttpOnly`, `SameSite=Strict` cookie (`Secure` over https) and the access token to memory. Signing
+  out ends the session on the server and in every tab; a password change or a reused refresh token
+  ends every session of the account. A websocket closes when its token expires, and the app renews it
+  on the same socket. A failed connection no longer signs you out: the app offers **Try again**.

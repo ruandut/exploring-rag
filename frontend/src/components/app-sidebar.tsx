@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useMatchRoute, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useMatchRoute } from "@tanstack/react-router";
 import {
   BookOpenText,
   Bot,
@@ -16,6 +16,7 @@ import {
   Sun,
 } from "lucide-react";
 import { useTheme } from "next-themes";
+import { toast } from "sonner";
 
 import {
   DropdownMenu,
@@ -40,7 +41,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useSocketStatus } from "@/hooks/use-socket";
 import { api, type Me } from "@/lib/api";
-import { clearTokens } from "@/lib/auth";
+import { signOut } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -130,8 +131,6 @@ function UserMenu() {
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/auth/me/") });
   const status = STATUS_STYLE[useSocketStatus()];
   const { setTheme } = useTheme();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
 
   return (
     <SidebarMenu>
@@ -170,11 +169,12 @@ function UserMenu() {
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onClick={() => {
-                clearTokens();
-                queryClient.clear();
-                void navigate({ to: "/login" });
-              }}
+              // Once the server has ended the session, the layout (_app.tsx) leaves for /login.
+              onClick={() =>
+                void signOut().catch(() =>
+                  toast.error("Couldn't sign out. Check your connection and try again."),
+                )
+              }
             >
               <LogOut /> Sign out
             </DropdownMenuItem>

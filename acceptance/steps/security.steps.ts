@@ -1,4 +1,4 @@
-// Steps for specs/0015-foundation-captcha-and-2fa.feature.md: the captcha, rate limits and
+// Steps for docs/specs/0015-foundation-captcha-and-2fa.feature.md: the captcha, rate limits and
 // two-factor sign-in.
 import assert from "node:assert/strict";
 

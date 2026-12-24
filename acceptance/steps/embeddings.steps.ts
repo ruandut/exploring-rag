@@ -1,4 +1,4 @@
-// Steps for specs/0010-embeddings.feature.md
+// Steps for docs/specs/0010-embeddings.feature.md
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 

@@ -1,4 +1,4 @@
-// Steps for specs/0016-login-walkthrough.feature.md.
+// Steps for docs/specs/0016-login-walkthrough.feature.md.
 import assert from "node:assert/strict";
 
 import { Given, Then, When } from "@cucumber/cucumber";

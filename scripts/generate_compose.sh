@@ -126,8 +126,9 @@ fi
 [[ -z "$TUNNEL_NETWORK" || "$TUNNEL_NETWORK" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] \
   || fail "A Docker network name uses letters, numbers and . _ - only."
 
-# Both addresses work: http on the LAN, and https on the public hostname, where HTTPS turns on
-# secure cookies and HSTS.
+# LAN only: http, HTTPS off. With a public hostname, HTTPS turns on secure cookies and HSTS, so sign
+# in at the https address: browsers don't keep a secure cookie from the LAN's http one, and signing
+# in there would end at the first reload (spec 0017).
 ALLOWED_HOSTS="$HOST,localhost"
 CSRF_TRUSTED_ORIGINS="http://$HOST:$PORT"
 HTTPS=false
@@ -176,6 +177,6 @@ mv "$OUT.tmp" "$OUT"
 cat <<DONE
 
 Your Compose file is ready: deploy/rag.compose.yml
-Copy it into your server's Docker app and deploy it. Then open http://$HOST:$PORT${PUBLIC_HOST:+
-or https://$PUBLIC_HOST} and sign in as $USERNAME (the password is ADMIN_PASSWORD in that file).
+Copy it into your server's Docker app and deploy it. Then open
+$([[ -n "$PUBLIC_HOST" ]] && echo "https://$PUBLIC_HOST" || echo "http://$HOST:$PORT") and sign in as $USERNAME (the password is ADMIN_PASSWORD in that file).
 DONE

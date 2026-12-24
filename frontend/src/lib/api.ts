@@ -21,8 +21,8 @@ function describe(body: unknown): string | null {
   return null;
 }
 
-/** fetch() for /api/* with the JWT attached and one transparent refresh on 401. */
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+/** fetch() for /api/* with the access token attached and one transparent refresh on 401. */
+export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const send = (token: string | null) => {
     const headers = new Headers(init.headers);
     // FormData (file uploads) must let the browser set the multipart boundary itself.
@@ -33,14 +33,17 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     return fetch(path, { ...init, headers });
   };
 
-  let res = await send(getAccessToken());
-  if (res.status === 401) {
-    const fresh = await refreshAccessToken();
-    if (fresh) res = await send(fresh);
-  }
-  if (res.status === 401) {
-    window.location.assign("/login");
-  }
+  const res = await send(getAccessToken());
+  if (res.status !== 401) return res;
+  // Null means the session is over, and the layout is already on its way to the sign-in page. If
+  // that couldn't be checked this throws, like any request that fails on a bad connection.
+  const fresh = await refreshAccessToken();
+  return fresh ? send(fresh) : res;
+}
+
+/** apiFetch() for JSON: the answer's body, or an ApiError. */
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await apiFetch(path, init);
   const body = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, body);
   return body as T;

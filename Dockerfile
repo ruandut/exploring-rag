@@ -9,8 +9,8 @@ WORKDIR /build/frontend
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY frontend/ ./
-# The System Design page imports ../specs/*.md at build time.
-COPY specs/ /build/specs/
+# The System Design page imports ../docs/specs/*.md at build time.
+COPY docs/specs/ /build/docs/specs/
 RUN pnpm exec vp build
 
 # --- 2. Django -----------------------------------------------------------------------------

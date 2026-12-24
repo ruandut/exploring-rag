@@ -11,8 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Walkthrough } from "@/features/showcase/walkthrough";
 import {
+  ensureSession,
   finishLogin,
-  isLoggedIn,
   login,
   loginKeyOptions,
   type SecondStep,
@@ -21,8 +21,9 @@ import {
 import { getCredential, keyError, webauthnAvailable } from "@/lib/webauthn";
 
 export const Route = createFileRoute("/login")({
-  beforeLoad: () => {
-    if (isLoggedIn()) throw redirect({ to: "/chat" });
+  beforeLoad: async () => {
+    // If the session can't be checked, show the form: signing in will say what's wrong.
+    if (await ensureSession().catch(() => false)) throw redirect({ to: "/chat" });
   },
   component: LoginPage,
 });

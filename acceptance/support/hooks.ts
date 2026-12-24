@@ -32,7 +32,7 @@ AfterAll(async function () {
 Before(async function (this: AppWorld, { pickle }) {
   // Specs that sign in through the real form or token endpoint share one IP (localhost), which
   // the per-IP "auth" limit of 10/min counts across scenarios (spec 0015). Start them afresh.
-  if (/\/(0001|0015)-/.test(pickle.uri)) resetRateLimits();
+  if (/\/(0001|0015|0017)-/.test(pickle.uri)) resetRateLimits();
   this.user = createTestUser();
   await this.api.login(this.user);
   this.fakeLlm = fakeLlm;
@@ -40,6 +40,8 @@ Before(async function (this: AppWorld, { pickle }) {
   fakeLlm.stuck = false;
   fakeLlm.ollamaNoEmbeddings = false;
   this.context = await browser.newContext();
+  // A clock a step can move on. It has to be there before the page sets its timers.
+  if (pickle.name.startsWith("AT-0017-12")) await this.context.clock.install();
   this.page = await this.context.newPage();
   this.page.on("load", () => this.pageLoads++);
   this.page.on("websocket", (ws) => {
