@@ -104,7 +104,7 @@ How domain apps plug into the platform without the platform importing them:
 ### Infrastructure (`docker-compose.yml`)
 | Service | Used for | Port |
 |---|---|---|
-| **Postgres 18 + pgvector 0.8** | App data, documents, chunks + embeddings (HNSW), Hatchet's own DB | 5432 |
+| **Postgres 18 + pgvector 1.0** | App data, documents, chunks + embeddings (HNSW), Hatchet's own DB | 5432 |
 | **Redis 8** | Channels layer **only** | 6379 |
 | **hatchet-lite** | Hatchet engine + API + dashboard; uses Postgres as its queue (no RabbitMQ) | 8888 UI, 7077 gRPC |
 | **Ollama** (optional, on the host) | Local models for agents (e.g. `gemma4:e4b`), added as a connection | 11434 |

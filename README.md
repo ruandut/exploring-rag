@@ -335,6 +335,16 @@ Each version starts with its **Deploy steps**: what a deploy changes when it mov
 version ("none" when nothing). Do them for every version after the one you run, oldest first.
 The same notes open each version's GitHub Release.
 
+### Unreleased
+
+**Deploy steps**
+
+- Back up the `rag-lab-postgres` volume, then run `make compose` again and paste the new file into
+  the Docker app: Postgres moves to pgvector 1.0.0 and Hatchet to v0.124.6. Hatchet migrates its
+  own database when it starts, so going back to the old version needs the backup.
+- Once Postgres is up, update the extension in the existing database (the new image doesn't do it
+  by itself): `docker exec rag-lab-postgres-1 psql -U rag -d rag -c "ALTER EXTENSION vector UPDATE"`.
+
 ### 0.2.0
 
 The first release, and the first image.
