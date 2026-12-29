@@ -168,8 +168,8 @@ the NAS pulls it and never builds. It runs as five containers from one Compose f
 |---|---|---|
 | `web` | the app image | Daphne: the API, the `/ws/events/` websocket and the built SPA (WhiteNoise), on one port. Migrates and creates the first login when it starts. |
 | `worker` | the app image | The Hatchet worker: indexing, agent runs, benchmarks. |
-| `postgres` | pgvector/pgvector, Postgres 18 | App data and vectors, plus Hatchet's own database. |
-| `redis` | Redis 8 | The Channels layer only. |
+| `postgres` | pgvector/pgvector | App data and vectors, plus Hatchet's own database. |
+| `redis` | Redis | The Channels layer only. |
 | `hatchet` | hatchet-lite | Queue and scheduler. Mints the worker's token on first start. |
 
 Only `web` publishes a port. Uploaded documents live in the `rag-lab-media` volume, which `web`
@@ -276,7 +276,7 @@ bump, and deploys take a release's `vX.Y.Z` tag, never a branch.
 
 | Step | Workflow | What happens |
 |---|---|---|
-| Pull request | CI (`.github/workflows/ci.yml`) | `lint` (ruff, the frontend's build and `vp check`, the acceptance steps' types: `make check`; plus a Dockerfile lint) and `test` (pytest against Postgres 18 + pgvector: `make test`), side by side. Both are required. |
+| Pull request | CI (`.github/workflows/ci.yml`) | `lint` (ruff, the frontend's build and `vp check`, the acceptance steps' types: `make check`; plus a Dockerfile lint) and `test` (pytest against Postgres + pgvector: `make test`), side by side. Both are required. |
 | Pull request | CodeQL (GitHub's default setup) | Scans the change; findings show up as review comments. |
 | Merge to `main` | CI | Runs again on `main`. |
 | CI passes on `main` | Release (`.github/workflows/release.yml`) | Builds the image and pushes it to GHCR as `main` and `sha-<commit>`. If the version is new, also as `X.Y.Z`, `X.Y`, `X` and `latest`, then tags the commit and publishes a GitHub Release (below). |
@@ -343,8 +343,8 @@ The same notes open each version's GitHub Release.
 **Deploy steps**
 
 - Back up the `rag-lab-postgres` volume, then run `make compose` again and paste the new file into
-  the Docker app: Postgres moves to pgvector 1.0.0 and Hatchet to v0.124.6. Hatchet migrates its
-  own database when it starts, so going back to the old version needs the backup.
+  the Docker app: it brings newer Postgres (pgvector) and Hatchet images. Hatchet migrates its own
+  database when it starts, so going back to the old version needs the backup.
 - Once Postgres is up, update the extension in the existing database (the new image doesn't do it
   by itself): `docker exec rag-lab-postgres-1 psql -U rag -d rag -c "ALTER EXTENSION vector UPDATE"`.
 - Everyone signs in again once: refresh tokens issued before this version aren't accepted.
@@ -359,7 +359,7 @@ The same notes open each version's GitHub Release.
   `SameSite=Strict` cookie, `Secure` over https, and the access token only in memory.
 - Signing out ends the session on the server and in every tab. A password change, or a refresh token
   used twice, ends every session of the account. A websocket closes when its token expires.
-- django-foundation 0.7.1.
+- A newer django-foundation, which provides all of this.
 
 ### 0.2.0
 

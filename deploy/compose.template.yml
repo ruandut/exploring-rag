@@ -1,5 +1,6 @@
 # Template for scripts/generate_compose.sh (`make compose`), which fills in the placeholders.
 # Paste the generated deploy/rag.compose.yml into your Docker app, not this one.
+# The Postgres, Redis and Hatchet images come from docker-compose.yml, so no versions here.
 # Only `web` publishes a port; Postgres, Redis and Hatchet stay on the project's own network.
 name: rag-lab
 
@@ -53,7 +54,7 @@ x-hatchet-db: &hatchet-db postgresql://rag:__POSTGRES_PASSWORD__@postgres:5432/h
 
 services:
   postgres:
-    image: pgvector/pgvector:1.0.0-pg18-bookworm
+    image: __POSTGRES_IMAGE__
     restart: unless-stopped
     logging: *default-logging
     environment:
@@ -84,7 +85,7 @@ services:
 
   # No volume: the Channels layer only holds messages in flight.
   redis:
-    image: redis:8.2-alpine
+    image: __REDIS_IMAGE__
     restart: unless-stopped
     logging: *default-logging
     healthcheck:
@@ -94,7 +95,7 @@ services:
       retries: 20
 
   hatchet:
-    image: ghcr.io/hatchet-dev/hatchet/hatchet-lite:v0.124.6
+    image: __HATCHET_IMAGE__
     restart: unless-stopped
     logging: *default-logging
     depends_on:

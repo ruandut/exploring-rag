@@ -156,8 +156,10 @@ Rules:
 - **Deploying**: the NAS runs `latest` from GHCR via the generated Compose file (README
   "Deploying to the NAS"). A new setting the app needs in production goes into
   `deploy/compose.template.yml` (and `scripts/generate_compose.sh` if it's a secret), plus an
-  `### Unreleased` deploy step. A change to the dev images in `docker-compose.yml` goes into the
-  template too, so dev and the NAS stay on the same Postgres, Redis and Hatchet.
+  `### Unreleased` deploy step. The Postgres, Redis and Hatchet versions are set only in
+  `docker-compose.yml`: `make compose` copies them into the NAS's file, so dev and the NAS stay
+  the same. Never write them in the template or the README; an image bump that asks something of
+  the NAS gets an `### Unreleased` deploy step without version numbers.
 
 ## Testing (Specification by Example — mandatory)
 
