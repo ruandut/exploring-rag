@@ -342,6 +342,11 @@ The same notes open each version's GitHub Release.
 
 **Deploy steps**
 
+- Back up the `rag-lab-postgres` volume, then run `make compose` again and paste the new file into
+  the Docker app: Postgres moves to pgvector 1.0.0 and Hatchet to v0.124.6. Hatchet migrates its
+  own database when it starts, so going back to the old version needs the backup.
+- Once Postgres is up, update the extension in the existing database (the new image doesn't do it
+  by itself): `docker exec rag-lab-postgres-1 psql -U rag -d rag -c "ALTER EXTENSION vector UPDATE"`.
 - Everyone signs in again once: refresh tokens issued before this version aren't accepted.
 - With a public hostname, sign in at its https address. Signing in at `http://<nas>:8020` no
   longer lasts past a reload. A LAN-only install keeps working over http.

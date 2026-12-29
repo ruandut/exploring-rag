@@ -72,6 +72,9 @@ class ProviderError(Exception):
     def __init__(self, message: str, *, permanent: bool = False):
         super().__init__(message)
         self.permanent = permanent
+        # What the user may see: the provider's own explanation ("Incorrect API key"…), which
+        # they need to fix the connection. Views show this, never str() of an exception.
+        self.detail = message or self.__class__.__name__
 
 
 class ToolsUnsupported(ProviderError):

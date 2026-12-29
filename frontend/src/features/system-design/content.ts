@@ -63,7 +63,7 @@ export const COMPONENTS: Component[] = [
   },
   {
     name: "Database + vector store",
-    tech: "Postgres 18 · pgvector 0.8",
+    tech: "Postgres 18 · pgvector 1.0",
     role: "App data, document chunks and their embeddings (HNSW index). Hatchet uses its own DB here too.",
     runs: "docker compose → :5432 (databases: rag, hatchet)",
     status: "live",

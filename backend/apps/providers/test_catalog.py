@@ -127,3 +127,22 @@ def test_model_lists_are_owner_only(db, user, other_user, auth_api):
     bob = APIClient()
     bob.force_authenticate(other_user)
     assert bob.get(f"/api/providers/connections/{conn.pk}/models/").status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("base_url", "expected"),
+    [
+        ("https://api.openai.com/v1", "openai"),
+        ("https://openai.com/v1", "openai"),
+        ("https://openrouter.ai/api/v1", "openrouter"),
+        # Look-alike hosts are not the real provider (CodeQL incomplete-url-substring-sanitization).
+        ("https://notopenai.com/v1", "openai-compatible"),
+        ("https://evil-openrouter.ai/v1", "openai-compatible"),
+    ],
+)
+def test_endpoint_type_matches_whole_host(monkeypatch, base_url, expected):
+    def no_ollama(url):
+        raise catalog.EndpointError("not ollama")
+
+    monkeypatch.setattr(catalog, "_json", no_ollama)
+    assert catalog.endpoint_type(base_url, "key") == expected

@@ -53,7 +53,7 @@ x-hatchet-db: &hatchet-db postgresql://rag:__POSTGRES_PASSWORD__@postgres:5432/h
 
 services:
   postgres:
-    image: pgvector/pgvector:0.8.2-pg18
+    image: pgvector/pgvector:1.0.0-pg18-bookworm
     restart: unless-stopped
     logging: *default-logging
     environment:
@@ -94,7 +94,7 @@ services:
       retries: 20
 
   hatchet:
-    image: ghcr.io/hatchet-dev/hatchet/hatchet-lite:v0.110.5
+    image: ghcr.io/hatchet-dev/hatchet/hatchet-lite:v0.124.6
     restart: unless-stopped
     logging: *default-logging
     depends_on:

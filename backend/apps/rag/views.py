@@ -97,9 +97,16 @@ class EmbeddingViewSet(
                 raise NotFound("Connection not found") from exc
         try:
             adapter = provider_services.adapter_for(request.user, connection, timeout=30.0)
-        except ValueError as exc:
+        except ValueError:
+            # adapter_for raises ValueError only when there is no default provider. Reply with
+            # our own sentence rather than str(exc), so no exception text reaches the client.
             return Response(
-                {"ok": False, "detail": str(exc), "latency_ms": None, "dimensions": None}
+                {
+                    "ok": False,
+                    "detail": "No LLM provider configured",
+                    "latency_ms": None,
+                    "dimensions": None,
+                }
             )
         return Response(provider_services.test_embedding(adapter=adapter, model=model))
 

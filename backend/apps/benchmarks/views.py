@@ -37,7 +37,7 @@ class RunViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Gene
         try:
             runs = services.start_runs(request.user, suite, payload.validated_data["targets"])
         except services.InvalidTarget as exc:
-            raise ValidationError({"detail": str(exc)}) from exc
+            raise ValidationError({"detail": exc.detail}) from exc
         return Response(RunSerializer(runs, many=True).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"])

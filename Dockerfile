@@ -3,7 +3,7 @@
 # role with `command`. Built by .github/workflows/release.yml, never on the server.
 
 # --- 1. The SPA ----------------------------------------------------------------------------
-FROM node:22-bookworm-slim AS frontend
+FROM node:26-bookworm-slim AS frontend
 RUN npm install -g pnpm@12.15.0
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./

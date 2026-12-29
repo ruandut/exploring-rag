@@ -40,7 +40,12 @@ OPERATIONAL = {
 
 
 class InvalidTarget(Exception):
-    pass
+    """A target the user picked can't be run. `detail` is a sentence we wrote for the user;
+    views show it instead of str(exc), so exception text never reaches the client."""
+
+    def __init__(self, detail: str):
+        super().__init__(detail)
+        self.detail = detail
 
 
 def describe_target(user, target: dict) -> tuple[str, str, dict]:
