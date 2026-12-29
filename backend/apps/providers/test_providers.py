@@ -1,4 +1,4 @@
-"""Acceptance tests for specs/0004-settings.md (LLM provider)."""
+"""Acceptance tests for docs/specs/0004-settings.md (LLM provider)."""
 
 import pytest
 from rest_framework.test import APIClient

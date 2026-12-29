@@ -25,22 +25,25 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    // The System Design page imports ../specs/*.md (outside this package) at build time.
+    // The System Design page imports ../docs/specs/*.md (outside this package) at build time.
     fs: { allow: [".."] },
     // Dev proxy: the browser talks to one origin; Vite forwards API + websocket traffic to Django.
     proxy: {
-      "/api": "http://localhost:8000",
+      // The short form ("/api": "http://…") rewrites the Host header to localhost:8000. Django then
+      // finds the browser's Origin (localhost:5173) isn't its own and refuses to refresh the
+      // sign-in token (spec 0017). Kept as is, development matches production's single origin.
+      "/api": { target: "http://localhost:8000", changeOrigin: false },
       "/ws": { target: "ws://localhost:8000", ws: true },
     },
   },
   plugins: lazyPlugins(() => [
     {
       // Vite only watches its own root, plus files it has already imported. Without this, a spec
-      // added to ../specs after `vp dev` started never reaches the import.meta.glob on the
+      // added to ../docs/specs after `vp dev` started never reaches the import.meta.glob on the
       // System Design page until the server restarts.
       name: "watch-specs",
       configureServer(server) {
-        server.watcher.add(path.resolve(import.meta.dirname, "../specs"));
+        server.watcher.add(path.resolve(import.meta.dirname, "../docs/specs"));
       },
     },
     // Must come before react(): generates src/routeTree.gen.ts from src/routes/.

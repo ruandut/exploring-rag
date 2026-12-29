@@ -1,7 +1,7 @@
 # Architecture — what is used for what
 
 > Kept in sync with the in-app **System Design** page (`frontend/src/features/system-design/content.ts`).
-> Last updated: 2026-12-06 (specs 0001–0016; sign-in protection and two-factor sign-in from django-foundation, spec 0015).
+> Last updated: 2026-12-24 (specs 0001–0017; the refresh token in an HttpOnly cookie and revocable sessions, spec 0017).
 > Status: ✅ live · 🧪 demo (wired with fake data) · 📝 planned (spec drafted)
 
 ## The picture
@@ -39,7 +39,7 @@
 | **Tailwind v4** | Styling, theme tokens, dark mode | `src/index.css` |
 | **next-themes** | Light/dark/system theme toggle | `main.tsx`, user menu |
 | **sonner** | Toast notifications | `components/ui/sonner.tsx` |
-| Native **WebSocket** | Single live connection per tab; auto-reconnect; JWT as first message | `src/lib/socket.ts` |
+| Native **WebSocket** | Single live connection per tab; auto-reconnect; JWT as first message, and again before it expires | `src/lib/socket.ts` |
 | **altcha** (web component) | Proof-of-work captcha on the sign-in form (spec 0015) | `src/components/altcha.tsx` |
 | **WebAuthn** (`navigator.credentials`) | Security keys and passkeys for two-factor sign-in | `src/lib/webauthn.ts`, `src/features/settings/security.tsx` |
 
@@ -49,8 +49,8 @@
 | **uv** | Python version, venv, dependencies, running commands | `pyproject.toml`, `uv.lock` |
 | **Django 6** | Project, ORM, admin, migrations | `config/`, `apps/*` |
 | **DRF** | REST endpoints, validation (serializers), permissions | `apps/*/views.py` |
-| **SimpleJWT** | Login (access 15 min + rotating refresh 7 days) | `apps/accounts/` |
-| **django-foundation** 0.4.1 | Shared with the owner's other projects (release tarball from GitHub). `foundation.security`: ALTCHA captcha on sign-in and the admin login, DRF rate limits, security headers (CSP, Permissions-Policy, X-Frame-Options; https-only cookies and HSTS unless `DEBUG`), a Postgres cache table. `foundation.mfa`: two-factor sign-in on **django-allauth**'s `allauth.mfa` (TOTP app, WebAuthn keys, recovery codes; secrets Fernet-encrypted with `MFA_ENCRYPTION_KEY`). `foundation.jobs`: the Hatchet client, task discovery, `manage.py hatchet_worker` | `config/settings.py`, `apps/accounts/urls.py`, `config/urls.py` |
+| **SimpleJWT** | Access tokens (15 min, in the page's memory, sent as a header) and refresh tokens (7 days, renewed on use, in an `HttpOnly` cookie), with `token_blacklist` so a session can be ended; configured by `foundation.tokens()` | `config/settings.py`, `apps/accounts/`, `src/lib/auth.ts` |
+| **django-foundation** 0.7.1 | Shared with the owner's other projects (release tarball from GitHub). `foundation.security`: ALTCHA captcha on sign-in and the admin login, DRF rate limits, security headers (CSP, Permissions-Policy, X-Frame-Options; https-only cookies and HSTS unless `DEBUG`), a Postgres cache table, the refresh token's cookie, refresh and sign-out with reuse detection, and the daily `flush-expired-tokens` task. `foundation.mfa`: two-factor sign-in on **django-allauth**'s `allauth.mfa` (TOTP app, WebAuthn keys, recovery codes; secrets Fernet-encrypted with `MFA_ENCRYPTION_KEY`). `foundation.jobs`: the Hatchet client, task discovery, `manage.py hatchet_worker` | `config/settings.py`, `apps/accounts/urls.py`, `config/urls.py` |
 | **Channels + Daphne** | ASGI server; websocket consumer at `/ws/events/` | `config/asgi.py`, `apps/realtime/` |
 | **channels-redis** | Channel layer so other processes (workers) can reach a user's sockets | `CHANNEL_LAYERS` in settings |
 | **Hatchet SDK** 2 | Define tasks, start runs (`run(..., wait_for_result=False)`), stream, cancel, cron; the worker process | `foundation.jobs` (client + worker), tasks in each app's `tasks.py` |
@@ -84,7 +84,7 @@ An app may import only from lower layers, and only the ones listed for it in
 | App | Layer | Owns | Status |
 |---|---|---|---|
 | `core` | platform | health, pgvector extension, shared base code | ✅ |
-| `accounts` | platform | users, JWT login/refresh, `/me`; mounts foundation's captcha (`captcha/`) and 2FA (`mfa/`) routes | ✅ 0001, 0015 |
+| `accounts` | platform | users, `/me`; mounts foundation's sign-in, refresh and sign-out (`token/…`), captcha (`captcha/`) and 2FA (`mfa/`) routes | ✅ 0001, 0015, 0017 |
 | `realtime` | platform | websocket gateway, `send_to_user()`, ws message-handler registry | ✅ |
 | `jobs` | platform | Hatchet event keys, the run-stream relay, demo tasks + demo ws handlers (client, worker, discovery: `foundation.jobs`) | ✅ |
 | `providers` | domain | default provider + **connections**, each with a **kind** (OpenAI-compatible / Anthropic / Google); the **adapter layer** `llm/` (one neutral interface, one adapter per kind, the only place a provider SDK is imported); `adapter_for()`, `chat_target()`, model catalogue, Test connection | ✅ 0004–0005, 0008, 0010 |
@@ -128,7 +128,8 @@ Uploads live in the `rag-lab-media` volume, mounted by web (writes) and worker (
 | From → To | How | Why |
 |---|---|---|
 | Browser → API | `fetch /api/*` with `Authorization: Bearer` (Vite proxies in dev) | CRUD, login, start jobs |
-| Browser ↔ Channels | WebSocket `/ws/events/`, first message `{type:"auth"}` | Live progress + agent streams |
+| Browser → API, sign-in only | `POST /api/auth/token/refresh/` and `logout/` with the refresh token's cookie, `X-Requested-With` and our own `Origin` | A new access token on every page load and every 14 minutes; ending the session |
+| Browser ↔ Channels | WebSocket `/ws/events/`, first message `{type:"auth"}`; closed (4401) when that token expires unless the same message brings a fresh one | Live progress + agent streams |
 | API → Hatchet | `task.run_no_wait(input)` | Queue background work, return `run_id` immediately (202) |
 | Channels (chat handler) → agents → Hatchet | `agents.services.astart_run` → `agent_run.aio_run_no_wait`; `runs.subscribe_to_stream`; `runs.aio_cancel` | Agent runs streamed to the socket that asked; reply saved by chat |
 | Hatchet → Worker | gRPC assignment | Executes tasks with retries/concurrency/rate limits |
@@ -146,6 +147,7 @@ Uploads live in the `rag-lab-media` volume, mounted by web (writes) and worker (
 |---|---|---|---|
 | `demo-index` | `POST /api/jobs/demo-index/` | retries=2, exponential backoff, max 2 concurrent per user, progress events | ✅ (fake work) |
 | `demo-agent` | websocket `agent.ask` | streams `agent.*` events, cancellable | 🧪 |
+| `flush-expired-tokens` (`foundation.security`) | cron `17 3 * * *` | deletes refresh tokens that have expired | ✅ |
 | `nightly-housekeeping` | cron `0 3 * * *` | cron | ✅ (no-op) |
 | `route-document` (rag) | events `document.uploaded`, `document.moved`, `document.reindex_requested` | finds the embeddings covering the document, drops it from ones that no longer do, queues `index-document` per embedding | ✅ |
 | `sync-embedding` (rag) | create / edit / re-index an embedding | queues only the documents gained (all on a re-index); 1 at a time per embedding | ✅ |
@@ -176,7 +178,7 @@ Uploads live in the `rag-lab-media` volume, mounted by web (writes) and worker (
 Specs are Markdown that Cucumber executes (Specification by Example / BDD).
 
 ```
-specs/NNNN-name.feature.md  ──▶  Cucumber.js  ──▶  acceptance/steps/*.steps.ts
+docs/specs/NNNN-name.feature.md  ──▶  Cucumber.js  ──▶  acceptance/steps/*.steps.ts
  (prose + # Feature:             (Markdown with      (thin: read like the spec)
   ## Scenario: AT-… bullets)      Gherkin parser)             │
                                                               ▼
@@ -204,7 +206,7 @@ specs/NNNN-name.feature.md  ──▶  Cucumber.js  ──▶  acceptance/steps/
   `support/altcha.ts` solves captchas in Node, `support/totp.ts` makes authenticator codes, and
   Chromium's virtual authenticator stands in for a security key. Failures attach a screenshot to `acceptance/reports/acceptance.html`.
 - No real LLM in specs — a local fake server; real-model quality is Benchmarks' job.
-- The System Design page reads `specs/*.md` at build time, and spec 0002 checks the page lists
+- The System Design page reads `docs/specs/*.md` at build time, and spec 0002 checks the page lists
   every spec and Django app on disk, so docs can't drift silently.
 
 ## Evaluation (spec 0006)
@@ -258,3 +260,4 @@ optional boundary (`metric · aggregate · comparator · value`) holds.
 | 2026-12-06 | Trunk-based development: short branches, pull requests into a protected `main`, CI + Dependabot + CodeQL | Same flow as rent-tracker. `main` stays green because CI must pass and the branch be current before a merge. `make acceptance` stays local: it needs the whole app and a browser. Releases came later (0.2.0). |
 | 2026-12-06 | Releases: a version bump merged into `main` is tagged `vX.Y.Z` by `release.yml`, first 0.2.0 | Deploys need a fixed thing to take. Same flow as django-foundation: the version in `backend/pyproject.toml` (mirrored in `frontend/package.json`), notes in the README with **Deploy steps** first, a tag only after CI passes on `main`. No image or wheel is built yet: a deploy takes the tag's source. |
 | 2026-12-07 | Deployed to the UGREEN NAS as one GHCR image + a generated Compose file, like rent-tracker and the CV site | The NAS only pulls (`latest` = newest release), so it never needs the source or build tools. One image for web and worker keeps them on the same code. Django serves the SPA through WhiteNoise from Daphne, so the browser still sees one origin (as with Vite's proxy) and no nginx is needed. The Compose file is generated so every deploy gets its own secrets, and regenerating it keeps them (the database and encrypted API keys only open with the originals). `bootstrap_admin` makes the first login, since there's no sign-up page. |
+| 2026-12-24 | Refresh token in an `HttpOnly` cookie, access token in memory, not both in cookies (spec 0017) | Scripts can't carry off a credential that lasts for days, and only two routes read a cookie, so only two need a CSRF defence. Signing out, a password change or a reused refresh token now ends sessions on the server (django-foundation 0.7.1). The websocket closes with its token, which foundation leaves to each project. With a public https hostname the cookie is `Secure`, so signing in over the LAN's http address doesn't last. |

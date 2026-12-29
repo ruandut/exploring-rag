@@ -126,8 +126,9 @@ fi
 [[ -z "$TUNNEL_NETWORK" || "$TUNNEL_NETWORK" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] \
   || fail "A Docker network name uses letters, numbers and . _ - only."
 
-# Both addresses work: http on the LAN, and https on the public hostname, where HTTPS turns on
-# secure cookies and HSTS.
+# LAN only: http, HTTPS off. With a public hostname, HTTPS turns on secure cookies and HSTS, so sign
+# in at the https address: browsers don't keep a secure cookie from the LAN's http one, and signing
+# in there would end at the first reload (spec 0017).
 ALLOWED_HOSTS="$HOST,localhost"
 CSRF_TRUSTED_ORIGINS="http://$HOST:$PORT"
 HTTPS=false
@@ -152,6 +153,18 @@ if [[ -z "$MFA_ENCRYPTION_KEY" ]]; then
   [[ "$UPDATING" == true ]] && echo "Added a new secret: MFA_ENCRYPTION_KEY."
 fi
 
+# The NAS runs the images docker-compose.yml uses in development, so versions are only set there.
+image_of() { # image_of <service>
+  awk -v service="  $1:" '
+    /^  [^ #]/ { found = ($0 == service) }
+    found && $1 == "image:" { print $2; exit }' "$ROOT/docker-compose.yml"
+}
+POSTGRES_IMAGE="$(image_of postgres)"
+REDIS_IMAGE="$(image_of redis)"
+HATCHET_IMAGE="$(image_of hatchet)"
+[[ -n "$POSTGRES_IMAGE" && -n "$REDIS_IMAGE" && -n "$HATCHET_IMAGE" ]] \
+  || fail "Couldn't find the postgres, redis and hatchet images in docker-compose.yml."
+
 umask 077
 sed \
   -e "s|__ALLOWED_HOSTS__|$ALLOWED_HOSTS|g" \
@@ -161,6 +174,9 @@ sed \
   -e "s|__HOST__|$HOST|g" \
   -e "s|__PORT__|$PORT|g" \
   -e "s|__IMAGE__|$(printf '%s' "$REPO" | tr '[:upper:]' '[:lower:]')|g" \
+  -e "s|__POSTGRES_IMAGE__|$POSTGRES_IMAGE|g" \
+  -e "s|__REDIS_IMAGE__|$REDIS_IMAGE|g" \
+  -e "s|__HATCHET_IMAGE__|$HATCHET_IMAGE|g" \
   -e "s|__ADMIN_USERNAME__|$USERNAME|g" \
   -e "s|__ADMIN_PASSWORD__|$PASSWORD|g" \
   -e "s|__DJANGO_SECRET_KEY__|$DJANGO_SECRET_KEY|g" \
@@ -176,6 +192,6 @@ mv "$OUT.tmp" "$OUT"
 cat <<DONE
 
 Your Compose file is ready: deploy/rag.compose.yml
-Copy it into your server's Docker app and deploy it. Then open http://$HOST:$PORT${PUBLIC_HOST:+
-or https://$PUBLIC_HOST} and sign in as $USERNAME (the password is ADMIN_PASSWORD in that file).
+Copy it into your server's Docker app and deploy it. Then open
+$([[ -n "$PUBLIC_HOST" ]] && echo "https://$PUBLIC_HOST" || echo "http://$HOST:$PORT") and sign in as $USERNAME (the password is ADMIN_PASSWORD in that file).
 DONE

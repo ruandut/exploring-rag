@@ -60,8 +60,8 @@ updates:
     schedule:
       interval: weekly
 
-  # The production image's base images (Dockerfile). deploy/compose.template.yml pins the same
-  # Postgres, Redis and hatchet-lite as docker-compose.yml: bump it along with those.
+  # The production image's base images (Dockerfile). The NAS's Postgres, Redis and hatchet-lite
+  # need no entry: `make compose` takes them from docker-compose.yml.
   - package-ecosystem: docker
     directory: /
     schedule:

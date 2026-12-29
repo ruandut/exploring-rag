@@ -9,7 +9,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 class Command(BaseCommand):
     help = (
         "Create (or reset) a user for the executable specs in acceptance/ and print "
-        '{"id", "access", "refresh"} as JSON. DEBUG only.'
+        '{"id", "access", "refresh"} as JSON (the specs put "refresh" in '
+        "the browser's cookie jar). DEBUG only."
     )
 
     def add_arguments(self, parser):

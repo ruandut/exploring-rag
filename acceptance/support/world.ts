@@ -11,6 +11,12 @@ export class AppWorld extends World {
   user!: TestUser;
   context!: BrowserContext;
   page!: Page;
+  /** Another tab of the same browser (spec 0017). */
+  secondTab?: Page;
+  /** A refresh token someone copied before it was replaced or signed out (spec 0017). */
+  copiedRefreshToken?: string;
+  /** When the websocket's short-lived token expires, in seconds since 1970 (spec 0017). */
+  tokenExpiry?: number;
   /** Every JSON/text body the browser received — lets specs assert what never leaks. */
   responseBodies: string[] = [];
   fakeLlm!: FakeLlm;

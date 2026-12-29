@@ -4,7 +4,8 @@
 // MUST update this file in the same change. Bump LAST_UPDATED when you do.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const LAST_UPDATED = "2026-12-14 · Dependency updates: pgvector 1.0, Hatchet v0.124.6";
+export const LAST_UPDATED =
+  "2026-12-24 · Refresh token in an HttpOnly cookie, access token in memory, sessions that really end (spec 0017)";
 
 /** live = works end-to-end today · demo = wired up with fake data · planned = spec drafted */
 export type Status = "live" | "demo" | "planned";
@@ -28,14 +29,14 @@ export const COMPONENTS: Component[] = [
   {
     name: "API",
     tech: "Django 6 · DRF · SimpleJWT · django-foundation",
-    role: "REST endpoints, auth (JWT access 15 min / refresh 7 days) behind a proof-of-work captcha, rate limits and optional two-factor sign-in, security headers; starts Hatchet runs.",
+    role: "REST endpoints, auth (JWT: a 15-minute access token in the page's memory, a 7-day refresh token in an HttpOnly cookie) behind a proof-of-work captcha, rate limits and optional two-factor sign-in, security headers; starts Hatchet runs.",
     runs: "uv run manage.py runserver → Daphne (ASGI) on :8000. Deployed: the `web` container, Daphne on NAS :8020",
     status: "live",
   },
   {
     name: "Realtime gateway",
     tech: "Django Channels (same Daphne process)",
-    role: "Holds websockets. Authenticates with the first message, joins group user.<id>, relays events.",
+    role: "Holds websockets. Authenticates with the first message, joins group user.<id>, relays events, and closes when the access token expires unless a fresh one arrives.",
     runs: "ws://localhost:8000/ws/events/",
     status: "live",
   },
@@ -104,7 +105,7 @@ export const DJANGO_APPS: DjangoApp[] = [
   {
     name: "accounts",
     layer: "platform",
-    owns: "Users, JWT login / refresh, /me; mounts django-foundation's captcha and two-factor routes",
+    owns: "Users, /me; mounts django-foundation's sign-in, refresh, sign-out, captcha and two-factor routes",
     dependsOn: "core",
     status: "live",
   },
@@ -451,11 +452,15 @@ export const GOTCHAS = [
   "Never let a missing score pass: n/a is only for metrics that genuinely don't apply (retrieval on a bare model); an evaluation that broke is a failure you can retry.",
   "Changing an embedding's model or chunking invalidates its stored vectors (different models' vectors aren't comparable), so it triggers a re-index of that embedding — hence the confirmation dialog. Adding or removing folders only indexes the difference.",
   "A reply is only saved when its stream ends, so a REST request (deleting the chat) can't see that a run is in flight unless you store it — hence Conversation.active_run_id. And the relay lives in whichever Daphne process holds the socket, so the delete reaches it through the user.<id> group (cancel_background), not directly.",
-  "Tokens live in localStorage for simplicity. Production apps usually prefer httpOnly cookies to limit XSS damage.",
+  "The refresh token (7 days) is in a cookie, the access token (15 minutes) in memory, and neither in localStorage, where any script on the page could read them. HttpOnly hides the cookie from scripts, Secure keeps it off plain http, SameSite=Strict keeps it out of requests other sites start, and its path means only /api/auth/token/ ever receives it. A malicious script could still act while the page is open; it just can't leave with a credential that lasts for days.",
+  "Why isn't the access token in a cookie too? Browsers attach cookies by themselves, so every API route would need a defence against forged requests (CSRF). A header has to be added by our own code. Only refresh and sign-out read a cookie, so only they check for an X-Requested-With header and our own Origin.",
+  "A refresh token works once: using it hands out the next one and blacklists the old. If an old one comes back more than 10 seconds later, someone has a copy, and nobody can tell which side is the thief, so every session of the account ends. Two tabs refreshing at once would look the same, so tabs take turns (Web Locks), and within those 10 seconds the server only says 'try again'.",
+  "A websocket is checked once, when it opens, so it would outlive the sign-in behind it. The server closes it (4401) when its token expires; the browser sends a fresh token a minute earlier on the same socket, so a streaming answer isn't cut off.",
+  "Vite's short proxy form rewrites the Host header (changeOrigin: true). Django then sees an Origin that isn't its own and answers 403, but only in development — so the proxy is written out with changeOrigin: false.",
   "The sign-in captcha is proof of work, not a puzzle: the browser hashes salt + n for n = 0, 1, 2… until it matches the server's challenge. Each challenge works once, and the server refuses it until 3 s after issuing it, so every password guess costs a bot a fresh challenge and a few seconds — however fast its CPU.",
   "Rate limits and spent captchas live in Django's cache, which is a Postgres table here, not Redis: Redis stays only the Channels layer, and every process (API, worker) sees the same counters.",
   "With two-factor sign-in, POST /api/auth/token/ hands out no tokens: it answers {mfa_required, mfa_token} and the browser finishes at /api/auth/mfa/login/ with a code or a security key. The token lasts 5 minutes; 5 wrong codes lock that account's second step for 15.",
-  "The acceptance specs mint tokens with manage.py create_test_user for scenarios that only need to be signed in — otherwise every scenario would wait for a captcha and trip the 10-a-minute sign-in limit. Scenarios about signing in still use the real form.",
+  "The acceptance specs mint tokens with manage.py create_test_user for scenarios that only need to be signed in — otherwise every scenario would wait for a captcha and trip the 10-a-minute sign-in limit. The refresh token goes straight into the browser's cookie jar. Scenarios about signing in still use the real form.",
 ];
 
 export const GLOSSARY = [
@@ -514,7 +519,7 @@ export const GLOSSARY = [
   ],
 ];
 
-// The spec list itself is read from the specs/ folder — see ./specs.ts.
+// The spec list itself is read from the docs/specs/ folder — see ./specs.ts.
 
 export type TestLayer = {
   name: string;
@@ -530,7 +535,7 @@ export const TEST_LAYERS: TestLayer[] = [
     tool: "Cucumber.js · Markdown with Gherkin · Playwright · ws · fetch",
     proves: "The user-visible behaviour in each spec works end to end on the real running stack.",
     runs: "make acceptance",
-    where: "specs/*.feature.md + acceptance/",
+    where: "docs/specs/*.feature.md + acceptance/",
   },
   {
     name: "Backend unit & integration",
@@ -560,7 +565,7 @@ export const SPEC_TO_TEST = [
   {
     title: "Write the spec in Markdown",
     detail:
-      "specs/NNNN-name.feature.md. Prose sections (Why, Scope, Design notes) are for humans. Under `# Feature:`, each `## Scenario:` heading with `* Given / When / Then` bullets is an executable acceptance test. Markdown tables become data tables.",
+      "docs/specs/NNNN-name.feature.md. The prose (What, Why, Spec, What done looks like) is for humans. Under `# Feature:`, each `## Scenario:` heading with `* Given / When / Then` bullets is an executable acceptance test. Markdown tables become data tables.",
   },
   {
     title: "Cucumber parses it",

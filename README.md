@@ -8,7 +8,7 @@ and watch them think, search and answer in real time. Built to learn the stack:
 
 - What is used for what → [ARCHITECTURE.md](ARCHITECTURE.md)
 - How we work (rules for Claude) → [CLAUDE.md](CLAUDE.md)
-- Features as executable specs → [specs/](specs/README.md)
+- Features as executable specs → [docs/](docs/README.md)
 - Branches, pull requests and CI → [CI/CD](#cicd)
 - In the app → **System design** page (architecture + RAG step by step)
 
@@ -122,9 +122,9 @@ cd acceptance
 vp install                                            # deps (first time)
 vp exec playwright install chromium                   # browser (first time)
 vp run test                                           # run runnable specs
-vp run test -- ../specs/0004-settings.feature.md      # one spec (even a Draft)
+vp run test -- ../docs/specs/0004-settings.feature.md      # one spec (even a Draft)
 vp run test -- --name "AT-0004-03"                    # one scenario by name
-vp run test -- --dry-run ../specs/*.feature.md        # list undefined steps + snippets
+vp run test -- --dry-run ../docs/specs/*.feature.md        # list undefined steps + snippets
 vp run typecheck                                      # type-check step definitions
 open reports/acceptance.html                          # last run's report (screenshots on failure)
 ```
@@ -168,8 +168,8 @@ the NAS pulls it and never builds. It runs as five containers from one Compose f
 |---|---|---|
 | `web` | the app image | Daphne: the API, the `/ws/events/` websocket and the built SPA (WhiteNoise), on one port. Migrates and creates the first login when it starts. |
 | `worker` | the app image | The Hatchet worker: indexing, agent runs, benchmarks. |
-| `postgres` | pgvector/pgvector, Postgres 18 | App data and vectors, plus Hatchet's own database. |
-| `redis` | Redis 8 | The Channels layer only. |
+| `postgres` | pgvector/pgvector | App data and vectors, plus Hatchet's own database. |
+| `redis` | Redis | The Channels layer only. |
 | `hatchet` | hatchet-lite | Queue and scheduler. Mints the worker's token on first start. |
 
 Only `web` publishes a port. Uploaded documents live in the `rag-lab-media` volume, which `web`
@@ -190,7 +190,7 @@ and `worker` share.
 2. In the UGOS Docker app: **Project → Create**, name `rag-lab`, storage path
    `docker/rag-lab`. Import `deploy/rag.compose.yml` or paste it in, then **Deploy**. The image
    is private unless you make the package public, so the NAS needs its GHCR login.
-3. Open `http://<nas>:8020` and sign in. The password is `ADMIN_PASSWORD` in the Compose file.
+3. Open `http://<nas>:8020`, or the public https address if you gave one, and sign in. The password is `ADMIN_PASSWORD` in the Compose file.
 4. **Settings → Connections**: add your LLM connections. A model server on the NAS itself,
    such as Ollama, is `http://host.docker.internal:11434/v1` from inside the containers.
 
@@ -198,7 +198,9 @@ and `worker` share.
 Tunnel and the tunnel container's Docker network. `web` then joins that network, so the tunnel
 forwards to `http://rag-lab-web-1:8000`. Point it there, or at `http://<nas-lan-ip>:8020`. Don't
 port-forward 8020 on the router. A public hostname turns on `HTTPS` (secure cookies, HSTS) and
-`NUM_PROXIES`, so rate limits see each visitor's own IP.
+`NUM_PROXIES`, so rate limits see each visitor's own IP. Then sign in at the https address only:
+browsers don't keep a secure cookie from `http://<nas>:8020`, so signing in there ends at the first
+reload.
 
 ### Secrets
 
@@ -243,7 +245,8 @@ Cases can be imported/exported as JSONL, one JSON object per line:
 
 ## Building a feature
 
-1. Copy `specs/_TEMPLATE.md` to `specs/000N-name.md`, describe it, and write acceptance tests.
+1. Copy `docs/_TEMPLATE.md` to `docs/specs/000N-name.feature.md`. Fill in What, Why, Spec and
+   What done looks like, then write the acceptance tests under `# Feature:`.
 2. Set it to **Approved** and ask Claude: *"implement spec 000N"*.
 3. Claude builds it on a `spec/000N-name` branch, adds `test_at_000N_*` tests, and updates the
    System Design page, ARCHITECTURE.md, the changelog and its memory (see CLAUDE.md → Definition
@@ -260,7 +263,7 @@ bump, and deploys take a release's `vX.Y.Z` tag, never a branch.
 ### Making a change
 
 1. Branch from an up-to-date `main`: `spec/NNNN-short-name` for a feature (see
-   [specs](specs/README.md)), or `fix/…`, `docs/…`, `chore/…`. Keep it small and short-lived.
+   [specs](docs/README.md)), or `fix/…`, `docs/…`, `chore/…`. Keep it small and short-lived.
 2. Run `make test` and `make check` (and `make acceptance` for a spec), push, and open a pull
    request into `main`. The template asks which spec it builds, which docs it updated, and what
    was tested.
@@ -273,7 +276,7 @@ bump, and deploys take a release's `vX.Y.Z` tag, never a branch.
 
 | Step | Workflow | What happens |
 |---|---|---|
-| Pull request | CI (`.github/workflows/ci.yml`) | `lint` (ruff, the frontend's build and `vp check`, the acceptance steps' types: `make check`; plus a Dockerfile lint) and `test` (pytest against Postgres 18 + pgvector: `make test`), side by side. Both are required. |
+| Pull request | CI (`.github/workflows/ci.yml`) | `lint` (ruff, the frontend's build and `vp check`, the acceptance steps' types: `make check`; plus a Dockerfile lint) and `test` (pytest against Postgres + pgvector: `make test`), side by side. Both are required. |
 | Pull request | CodeQL (GitHub's default setup) | Scans the change; findings show up as review comments. |
 | Merge to `main` | CI | Runs again on `main`. |
 | CI passes on `main` | Release (`.github/workflows/release.yml`) | Builds the image and pushes it to GHCR as `main` and `sha-<commit>`. If the version is new, also as `X.Y.Z`, `X.Y`, `X` and `latest`, then tags the commit and publishes a GitHub Release (below). |
@@ -340,10 +343,23 @@ The same notes open each version's GitHub Release.
 **Deploy steps**
 
 - Back up the `rag-lab-postgres` volume, then run `make compose` again and paste the new file into
-  the Docker app: Postgres moves to pgvector 1.0.0 and Hatchet to v0.124.6. Hatchet migrates its
-  own database when it starts, so going back to the old version needs the backup.
+  the Docker app: it brings newer Postgres (pgvector) and Hatchet images. Hatchet migrates its own
+  database when it starts, so going back to the old version needs the backup.
 - Once Postgres is up, update the extension in the existing database (the new image doesn't do it
   by itself): `docker exec rag-lab-postgres-1 psql -U rag -d rag -c "ALTER EXTENSION vector UPDATE"`.
+- Everyone signs in again once: refresh tokens issued before this version aren't accepted.
+- With a public hostname, sign in at its https address. Signing in at `http://<nas>:8020` no
+  longer lasts past a reload. A LAN-only install keeps working over http.
+- No new variables, and the migrations run by themselves. Redeploy `worker` along with `web`, so it
+  runs the new daily `flush-expired-tokens` task.
+
+**What changed**
+
+- Sign-in tokens are out of `localStorage` (spec 0017): the refresh token is in an `HttpOnly`,
+  `SameSite=Strict` cookie, `Secure` over https, and the access token only in memory.
+- Signing out ends the session on the server and in every tab. A password change, or a refresh token
+  used twice, ends every session of the account. A websocket closes when its token expires.
+- A newer django-foundation, which provides all of this.
 
 ### 0.2.0
 

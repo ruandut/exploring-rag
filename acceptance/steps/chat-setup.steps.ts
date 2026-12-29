@@ -1,4 +1,4 @@
-// Steps for specs/0013-chat-setup-card.feature.md
+// Steps for docs/specs/0013-chat-setup-card.feature.md
 import { Then } from "@cucumber/cucumber";
 
 import { ChatPage } from "../pages/chat-page.ts";

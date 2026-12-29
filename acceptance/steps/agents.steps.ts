@@ -1,4 +1,4 @@
-// Steps for specs/0005-agents-and-chat.feature.md
+// Steps for docs/specs/0005-agents-and-chat.feature.md
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 

@@ -1,5 +1,5 @@
-// The spec list is read from ../specs at build time, so this page can't drift from the files.
-const files = import.meta.glob("../../../../specs/[0-9]*.md", {
+// The spec list is read from docs/specs at build time, so this page can't drift from the files.
+const files = import.meta.glob("../../../../docs/specs/[0-9]*.md", {
   query: "?raw",
   import: "default",
   eager: true,

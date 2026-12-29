@@ -1,13 +1,13 @@
-// Cucumber config. The specs in ../specs ARE the feature files ("Markdown with Gherkin"):
+// Cucumber config. The specs in ../docs/specs ARE the feature files ("Markdown with Gherkin"):
 // prose sections are ignored, `# Feature:` / `## Scenario:` headings and `* Given/When/Then`
 // bullets are executed.
 //
 // Only specs whose status is Approved, In progress or Done run — Drafts are still being
 // written, so their steps may not exist yet. Pass explicit paths to run a draft anyway:
-//   vp run test -- ../specs/0005-agents-and-chat.feature.md
+//   vp run test -- ../docs/specs/0005-agents-and-chat.feature.md
 import { readdirSync, readFileSync } from "node:fs";
 
-const SPECS_DIR = "../specs";
+const SPECS_DIR = "../docs/specs";
 const RUNNABLE = /^- \*\*Status:\*\*\s*(Approved|In progress|Done)\b/m;
 
 const runnableSpecs = readdirSync(SPECS_DIR)

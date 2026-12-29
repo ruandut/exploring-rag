@@ -2,7 +2,7 @@
   "name": "rag-acceptance",
   "private": true,
   "type": "module",
-  "description": "Executable specs: runs the Gherkin scenarios in specs/*.md against the running app",
+  "description": "Executable specs: runs the Gherkin scenarios in docs/specs/*.md against the running app",
   "scripts": {
     "test": "cucumber-js",
     "typecheck": "tsc -p .",

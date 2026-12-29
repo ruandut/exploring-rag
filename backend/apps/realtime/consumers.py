@@ -1,16 +1,22 @@
 """The single websocket endpoint the frontend keeps open: /ws/events/.
 
 Protocol (client → server):
-    {"type": "auth", "token": "<JWT access token>"}   must be the first message
+    {"type": "auth", "token": "<JWT access token>"}   must be the first message;
+                                                      sent again, it renews the sign-in
     {"type": "ping"}
     anything else is dispatched to a handler a domain app registered (see handlers.py),
     e.g. {"type": "agent.ask", ...} / {"type": "agent.cancel", "run_id": ...}
+
+A socket lasts as long as the last access token it was given: when that expires, it's closed with
+4401 (spec 0017). The browser sends a fresh token shortly before, so a session that has ended, and
+so can't get one, loses its socket within the token's 15 minutes.
 
 Server → client events are typed in frontend/src/lib/socket.ts (the event contract).
 """
 
 import asyncio
 import logging
+import time
 from collections.abc import Coroutine
 
 from channels.db import database_sync_to_async
@@ -31,12 +37,13 @@ CLOSE_UNAUTHENTICATED = 4401
 
 @database_sync_to_async
 def _user_from_token(raw: str):
+    """The token's user and when it expires (seconds since 1970), or (None, 0)."""
     try:
         token = AccessToken(raw)
     except TokenError:
-        return None
+        return None, 0
     User = get_user_model()
-    return User.objects.filter(pk=token["user_id"], is_active=True).first()
+    return User.objects.filter(pk=token["user_id"], is_active=True).first(), token["exp"]
 
 
 class EventsConsumer(AsyncJsonWebsocketConsumer):
@@ -45,15 +52,15 @@ class EventsConsumer(AsyncJsonWebsocketConsumer):
         self.group = None
         self._background: dict[str, asyncio.Task] = {}
         await self.accept()
-        self.auth_deadline = asyncio.create_task(self._close_if_unauthenticated())
+        self.deadline = asyncio.create_task(self._close_after(settings.WS_AUTH_TIMEOUT))
 
-    async def _close_if_unauthenticated(self):
-        await asyncio.sleep(settings.WS_AUTH_TIMEOUT)
-        if self.user is None:
-            await self.close(code=CLOSE_UNAUTHENTICATED)
+    async def _close_after(self, seconds: float):
+        """One deadline at a time: first to authenticate at all, then the token's expiry."""
+        await asyncio.sleep(seconds)
+        await self.close(code=CLOSE_UNAUTHENTICATED)
 
     async def disconnect(self, code):
-        self.auth_deadline.cancel()
+        self.deadline.cancel()
         for task in self._background.values():
             task.cancel()
         if self.group:
@@ -62,8 +69,11 @@ class EventsConsumer(AsyncJsonWebsocketConsumer):
     async def receive_json(self, content, **kwargs):
         kind = content.get("type")
 
+        if kind == "auth":  # the first message, or a fresh token on an open socket
+            await self._authenticate(content)
+            return
         if self.user is None:
-            await self._authenticate(kind, content)
+            await self.close(code=CLOSE_UNAUTHENTICATED)
             return
 
         if kind == "ping":
@@ -76,17 +86,16 @@ class EventsConsumer(AsyncJsonWebsocketConsumer):
             return
         await handler(self, content)
 
-    async def _authenticate(self, kind, content):
-        if kind != "auth":
-            await self.close(code=CLOSE_UNAUTHENTICATED)
-            return
-        user = await _user_from_token(content.get("token", ""))
-        if user is None:
+    async def _authenticate(self, content):
+        user, expires_at = await _user_from_token(content.get("token", ""))
+        # A socket never changes hands: its group and background work belong to its first user.
+        if user is None or (self.user is not None and user.pk != self.user.pk):
             await self.send_json({"type": "auth.error", "detail": "Invalid or expired token"})
             await self.close(code=CLOSE_UNAUTHENTICATED)
             return
         self.user = user
-        self.auth_deadline.cancel()
+        self.deadline.cancel()
+        self.deadline = asyncio.create_task(self._close_after(expires_at - time.time()))
         self.group = user_group(user.id)
         await self.channel_layer.group_add(self.group, self.channel_name)
         await self.send_json(

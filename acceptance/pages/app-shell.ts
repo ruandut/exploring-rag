@@ -24,9 +24,14 @@ export class AppShell {
     return this.drawer.locator('[data-slot="sidebar-footer"]');
   }
 
-  async signOut(): Promise<void> {
+  /** Press Sign out, whatever comes of it. */
+  async pressSignOut(): Promise<void> {
     await this.userMenu.getByRole("button").first().click();
     await this.page.getByRole("menuitem", { name: "Sign out" }).click();
+  }
+
+  async signOut(): Promise<void> {
+    await this.pressSignOut();
     await this.page.waitForURL("**/login");
   }
 }

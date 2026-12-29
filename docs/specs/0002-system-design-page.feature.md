@@ -17,7 +17,7 @@ works, step by step, mapped to what *this* system uses — and stay current as t
 ## Design notes
 - Content lives in `frontend/src/features/system-design/content.ts`; the diagram in
   `architecture-diagram.tsx`. Each item has a status: `live` / `demo` / `planned`.
-- The spec list is read from `specs/*.md` at build time (`specs.ts`), so it can't drift.
+- The spec list is read from `docs/specs/*.md` at build time (`specs.ts`), so it can't drift.
 - CLAUDE.md's Definition of Done requires updating this page with every spec; the drift checks
   below fail if the Django apps or specs on disk aren't shown.
 

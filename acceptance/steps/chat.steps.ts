@@ -1,4 +1,4 @@
-// Steps for specs/0009-delete-chat.feature.md
+// Steps for docs/specs/0009-delete-chat.feature.md
 import assert from "node:assert/strict";
 
 import { Given, Then, When } from "@cucumber/cucumber";

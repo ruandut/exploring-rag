@@ -91,7 +91,7 @@ def test_2fa_is_wired_in():
 
 def test_without_2fa_signing_in_is_unchanged(auth_api):
     assert overview(auth_api) == OFF
-    assert set(sign_in().json()) == {"access", "refresh"}
+    assert set(sign_in().json()) == {"access"}
 
 
 def test_2fa_routes_need_sign_in(db):
@@ -142,7 +142,11 @@ def test_at_0015_07_a_code_finishes_signing_in(auth_api):
     assert res.status_code == 200, res.content
     tokens = res.json()
     assert bearer(tokens["access"]).get("/api/auth/me/").json()["username"] == "alice"
-    refreshed = APIClient().post(LOGIN + "refresh/", {"refresh": tokens["refresh"]}, format="json")
+    # The refresh token came in its cookie (spec 0017), and works.
+    assert set(tokens) == {"access"}
+    browser = APIClient(headers={"X-Requested-With": "XMLHttpRequest"})
+    browser.cookies = res.cookies
+    refreshed = browser.post(LOGIN + "refresh/")
     assert refreshed.status_code == 200
 
 
@@ -191,7 +195,7 @@ def test_at_0015_11_removing_the_last_factor_turns_2fa_off(auth_api, user):
     assert res.status_code == 204
     assert overview(auth_api) == OFF
     assert not Authenticator.objects.filter(user=user).exists()
-    assert set(sign_in().json()) == {"access", "refresh"}
+    assert set(sign_in().json()) == {"access"}
 
 
 def test_at_0015_12_changes_need_my_password(auth_api):

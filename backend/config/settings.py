@@ -29,6 +29,8 @@ INSTALLED_APPS = [
     "django.contrib.postgres",
     "corsheaders",
     "rest_framework",
+    # Remembers every refresh token handed out, so one can be revoked (spec 0017).
+    "rest_framework_simplejwt.token_blacklist",
     "channels",
     # Shared plumbing from django-foundation (spec 0015), the same package rent-tracker and Eden
     # Tracker use, so a security fix made there reaches every project:
@@ -140,12 +142,6 @@ REST_FRAMEWORK = {
     **foundation.rest_framework(env, debug=DEBUG),
 }
 
-SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
-    "ROTATE_REFRESH_TOKENS": True,
-}
-
 # The Vite dev server proxies /api and /ws, so CORS only matters if you hit Django directly.
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=["http://localhost:5173"])
 # Origins allowed to POST forms with a session cookie: only the Django admin's login does.
@@ -181,6 +177,11 @@ CHANNEL_LAYERS = {
 # on :8000 / :5173) they aren't, or the browser would drop the cookies and sign-in would break.
 # HTTPS=true/false in .env overrides it either way.
 globals().update(foundation.security(env, debug=DEBUG, secret_key=SECRET_KEY))
+# Sign-in tokens (spec 0017): SIMPLE_JWT and the refresh token's cookie. The access token lasts 15
+# minutes and lives in the page's memory; the refresh token lasts 7 days, renewed on every use,
+# in an HttpOnly, SameSite=Strict cookie only /api/auth/token/ receives. The cookie is Secure
+# whenever HTTPS is on, so plain http works in development and on a LAN-only install.
+globals().update(foundation.tokens(env, debug=DEBUG, refresh=timedelta(days=7)))
 # Two-factor sign-in: an authenticator app, security keys / passkeys and recovery codes.
 # MFA_ENCRYPTION_KEY (a Fernet key) encrypts their secrets at rest. "RAG Lab" is the name
 # people see in their authenticator app.
